@@ -27,15 +27,14 @@ impl PdfBuilder {
             return Err(Error::Unsupported("readiness"));
         }
         let driver = self.driver.clone();
-        let bytes = tokio::task::spawn_blocking(move || driver.generate_png(&request))
-            .await
-            .map_err(|error| Error::Backend(error.to_string()))??;
+        let bytes = tokio::task::spawn_blocking(move || driver.generate_png(&request)).await??;
         if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-            return Err(Error::Backend("renderer returned non-PNG content".into()));
+            return Err(Error::InvalidOutput("PNG"));
         }
         Ok(bytes)
     }
 
+    /// Save locally or on the selected disk. A `.png` extension requests a screenshot.
     pub async fn save(&self, path: impl AsRef<Path>) -> Result<()> {
         if let Some(fake) = &self.recorder {
             return fake.record(
@@ -59,6 +58,7 @@ impl PdfBuilder {
         Ok(())
     }
 
+    /// Save through an explicit framework disk, using its path validation.
     pub async fn save_on_disk(&self, disk: &Disk, path: &str) -> Result<()> {
         if let Some(fake) = &self.recorder {
             return fake.record(
@@ -72,13 +72,14 @@ impl PdfBuilder {
         Ok(())
     }
 
+    /// Render a binary HTTP response. Filenames containing control characters are rejected.
     pub async fn to_response(&self) -> Result<Response> {
         let name = if self.document.name.is_empty() {
             "document.pdf"
         } else {
             &self.document.name
         };
-        if name.chars().any(|character| character.is_control()) {
+        if name.chars().any(char::is_control) {
             return Err(Error::Invalid("control character in PDF filename".into()));
         }
         let fallback: String = name
@@ -125,6 +126,7 @@ impl PdfBuilder {
         Ok(response)
     }
 
+    /// Render a framework mail attachment with the configured filename.
     pub async fn to_mail_attachment(&self) -> Result<Attachment> {
         Ok(Attachment::from_bytes(
             self.generate_pdf_content().await?,

@@ -1,3 +1,5 @@
+//! Render a two-page invoice with an installed Chromium executable.
+
 use spatie_pdf::{
     drivers::{ChromeConfig, ChromeDriver},
     *,

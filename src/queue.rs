@@ -37,12 +37,19 @@ pub(crate) fn dispatch<J: Job + From<GeneratePdfJob>>(
 /// Rendered input stored by the framework queue. Use native job chains for follow-ups.
 #[derive(Debug, Clone, Serialize, Deserialize, Queueable)]
 pub struct GeneratePdfJob {
+    /// HTML and renderer options resolved by the producer.
     pub request: RenderRequest,
+    /// Metadata applied by the worker.
     pub metadata: Option<PdfMetadata>,
+    /// Encryption settings. Queue backends must protect serialized passwords.
     pub encryption: Option<PdfEncryption>,
+    /// Output path, local or relative to the selected disk.
     pub path: String,
+    /// Framework disk name. Unset saves to the worker's filesystem.
     pub disk: Option<String>,
+    /// Expected renderer configuration identity.
     pub driver: String,
+    /// Expected encrypter configuration identity.
     pub encrypter: String,
 }
 
@@ -56,6 +63,7 @@ impl GeneratePdfJob {
         .await
     }
 
+    /// Save using explicit worker adapters, rejecting configuration identity mismatches.
     pub async fn generate(
         &self,
         driver: Arc<dyn PdfDriver>,

@@ -39,23 +39,34 @@ fn execute(
         }
     };
     if !status.success() {
-        return Err(Error::Backend(format!("PDF process exited with {status}")));
+        return Err(Error::Process(status));
     }
     stdout.seek(SeekFrom::Start(0))?;
     let mut bytes = Vec::new();
     stdout.take(64 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-    if bytes.len() > 64 * 1024 * 1024 || !bytes.starts_with(signature) {
-        return Err(Error::Backend(
-            "process returned invalid or oversized output".into(),
-        ));
+    if bytes.len() > 64 * 1024 * 1024 {
+        return Err(Error::ResponseTooLarge {
+            limit: 64 * 1024 * 1024,
+        });
+    }
+    if !bytes.starts_with(signature) {
+        return Err(Error::InvalidOutput(if signature == b"%PDF-" {
+            "PDF"
+        } else {
+            "PNG"
+        }));
     }
     Ok(bytes)
 }
 
-/// WeasyPrint may load local files and URLs. Render only trusted documents.
+/// `WeasyPrint` may load local files and URLs. Render only trusted documents.
+#[derive(Debug)]
 pub struct WeasyPrintDriver {
+    /// Executable path, resolved through PATH when relative.
     pub binary: PathBuf,
+    /// Process deadline, 30 seconds by default.
     pub timeout: Duration,
+    /// Additional arguments, passed directly without a shell.
     pub arguments: Vec<String>,
 }
 impl Default for WeasyPrintDriver {
@@ -128,22 +139,32 @@ impl PdfDriver for WeasyPrintDriver {
     }
 }
 
+/// Engine selected by the PHP JSON/stdio bridge.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum PhpEngine {
+    /// Local Browsershot and Puppeteer installation.
     Browsershot,
+    /// DOMPDF HTML renderer.
     Dompdf,
+    /// Browsershot's Lambda backend.
     Lambda,
 }
 
 /// Exact PHP engines, isolated behind a JSON/stdio bridge; no shell interpolation.
 pub struct PhpBridgeDriver {
+    /// PHP executable, `php` by default.
     pub php: PathBuf,
+    /// Composer autoloader containing the selected engine.
     pub autoload: PathBuf,
+    /// Rendering engine.
     pub engine: PhpEngine,
+    /// Serializable settings forwarded to the selected bridge engine.
     pub config: serde_json::Value,
+    /// Process deadline, 60 seconds by default.
     pub timeout: Duration,
 }
 impl PhpBridgeDriver {
+    /// Configure a bridge engine with the application's Composer autoloader.
     pub fn new(engine: PhpEngine, autoload: impl Into<PathBuf>) -> Self {
         Self {
             php: "php".into(),
@@ -202,5 +223,16 @@ impl PdfDriver for PhpBridgeDriver {
     }
     fn supports_readiness(&self) -> bool {
         self.engine != PhpEngine::Dompdf
+    }
+}
+
+impl std::fmt::Debug for PhpBridgeDriver {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Bridge settings may include credentials for remote engines.
+        f.debug_struct("PhpBridgeDriver")
+            .field("php", &self.php)
+            .field("engine", &self.engine)
+            .field("timeout", &self.timeout)
+            .finish_non_exhaustive()
     }
 }

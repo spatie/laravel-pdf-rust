@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Update the pinned package-tools revision to `f6bd3392` and regenerate the lockfile.
+- Document the public API and enforce missing-docs, Debug, and selected pedantic Clippy lints.
+- Split document models, errors, generation, and queue dispatch into focused modules.
+- Return typed HTTP status, output limit, invalid output, process exit, and blocking-task errors instead of backend strings.
+- Omit credentials, browser environment, and bridge settings from Debug output.
+- Keep provider Chrome and WeasyPrint timeouts consistent with their standalone 30-second defaults.
+- Skip automatic cache fingerprinting when caching is disabled or an explicit key is supplied.
+- Discover guide doctests recursively and replace the fixed upstream documentation inventory with guide validation.
 - Rename the Cargo package to `spatie-laravel-pdf`, retaining the `spatie_pdf` import.
 - Register `service_provider(factory)` with package tools and environment-backed `PdfConfig` settings.
 - Configure automatic caching, named stores, prefixes, lifetimes, and built-in driver selection through the framework's typed config.

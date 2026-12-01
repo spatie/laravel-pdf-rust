@@ -10,20 +10,32 @@ use crate::{Error, Result, drivers::*};
 /// Provider defaults. An unset driver preserves the factory supplied by the application.
 #[derive(Clone, Default)]
 pub struct PdfConfig {
+    /// Built-in or registered driver name. Unset preserves factory defaults.
     pub driver: Option<String>,
+    /// PDF cache defaults.
     pub cache: PdfCacheConfig,
+    /// Native Chromium configuration.
     pub chrome: ChromeConfig,
+    /// Cloudflare account credentials.
     pub cloudflare: CloudflareConfig,
+    /// Gotenberg endpoint and authentication.
     pub gotenberg: GotenbergConfig,
+    /// `WeasyPrint` process configuration.
     pub weasyprint: WeasyPrintConfig,
+    /// PHP executable, autoloader, and bridge options.
     pub php: PhpConfig,
 }
 
+/// Application-wide cache defaults, overridden by per-document settings.
 #[derive(Debug, Clone)]
 pub struct PdfCacheConfig {
+    /// Cache without an explicit builder opt-in. Disabled by default.
     pub automatic: bool,
+    /// Named framework cache store. Unset uses the framework default.
     pub store: Option<String>,
+    /// Namespace prepended to cache keys.
     pub prefix: String,
+    /// Finite cache lifetime, one day by default.
     pub ttl: Duration,
 }
 
@@ -38,16 +50,23 @@ impl Default for PdfCacheConfig {
     }
 }
 
+/// Cloudflare credentials. Debug omits the API token.
 #[derive(Clone, Default)]
 pub struct CloudflareConfig {
+    /// Browser Rendering account identifier.
     pub account_id: String,
+    /// API token with Browser Rendering permissions. Never logged by Debug.
     pub api_token: String,
 }
 
+/// Gotenberg connection settings. Debug omits authentication and the endpoint URL.
 #[derive(Clone)]
 pub struct GotenbergConfig {
+    /// Service base URL, defaulting to port 3000 on localhost.
     pub url: String,
+    /// Optional HTTP Basic authentication username.
     pub username: Option<String>,
+    /// Optional HTTP Basic authentication password.
     pub password: Option<String>,
 }
 
@@ -61,28 +80,38 @@ impl Default for GotenbergConfig {
     }
 }
 
+/// `WeasyPrint` executable settings, shared with [`WeasyPrintDriver`] defaults.
 #[derive(Debug, Clone)]
 pub struct WeasyPrintConfig {
+    /// Executable path, resolved through PATH when relative.
     pub binary: PathBuf,
+    /// Process deadline, 30 seconds by default.
     pub timeout: Duration,
+    /// Additional process arguments, passed without shell interpolation.
     pub arguments: Vec<String>,
 }
 
 impl Default for WeasyPrintConfig {
     fn default() -> Self {
+        let driver = WeasyPrintDriver::default();
         Self {
-            binary: "weasyprint".into(),
-            timeout: Duration::from_secs(10),
-            arguments: vec![],
+            binary: driver.binary,
+            timeout: driver.timeout,
+            arguments: driver.arguments,
         }
     }
 }
 
+/// PHP bridge executable and engine-specific configuration.
 #[derive(Debug, Clone)]
 pub struct PhpConfig {
+    /// PHP executable, `php` by default.
     pub binary: PathBuf,
+    /// Composer autoloader path, `vendor/autoload.php` by default.
     pub autoload: PathBuf,
+    /// Browsershot and Lambda bridge settings.
     pub browsershot: BrowsershotConfig,
+    /// DOMPDF bridge settings.
     pub dompdf: DompdfConfig,
 }
 
@@ -97,16 +126,26 @@ impl Default for PhpConfig {
     }
 }
 
+/// Options passed to the PHP Browsershot bridge.
 #[derive(Debug, Clone, Serialize)]
 pub struct BrowsershotConfig {
+    /// Node.js executable override.
     pub node_binary: Option<PathBuf>,
+    /// npm executable override.
     pub npm_binary: Option<PathBuf>,
+    /// Process PATH additions for the bridge.
     pub include_path: Option<String>,
+    /// Chrome executable override.
     pub chrome_path: Option<PathBuf>,
+    /// Directory containing Puppeteer.
     pub node_modules_path: Option<PathBuf>,
+    /// Browsershot script override.
     pub bin_path: Option<PathBuf>,
+    /// Temporary file directory override.
     pub temp_path: Option<PathBuf>,
+    /// Pass options through a temporary file. Enabled by default.
     pub write_options_to_file: bool,
+    /// Disable the Chrome sandbox only on an already isolated worker.
     pub no_sandbox: bool,
 }
 
@@ -126,15 +165,21 @@ impl Default for BrowsershotConfig {
     }
 }
 
+/// Options passed to DOMPDF. Remote loading is disabled by default.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct DompdfConfig {
+    /// Permit remote resources in trusted documents.
     pub is_remote_enabled: bool,
+    /// Restrict local resource access to this directory.
     pub chroot: Option<PathBuf>,
+    /// Font directory override.
     pub font_dir: Option<PathBuf>,
+    /// Writable font-cache directory override.
     pub font_cache: Option<PathBuf>,
 }
 
 impl PdfConfig {
+    /// Read application-local environment defaults and register parse errors with [`Env`].
     pub fn from_env(env: &Env) -> Self {
         let mut config = Self {
             driver: env.get("LARAVEL_PDF_DRIVER"),
@@ -149,10 +194,9 @@ impl PdfConfig {
         config.chrome.no_sandbox = env.get("LARAVEL_PDF_CHROME_NO_SANDBOX").unwrap_or(false);
         config.chrome.startup_timeout =
             Duration::from_secs(env.get("LARAVEL_PDF_CHROME_STARTUP_TIMEOUT").unwrap_or(30));
-        config.chrome.operation_timeout = Duration::from_millis(
-            env.get("LARAVEL_PDF_CHROME_OPERATION_TIMEOUT")
-                .unwrap_or(5000),
-        );
+        if let Some(timeout) = env.get("LARAVEL_PDF_CHROME_OPERATION_TIMEOUT") {
+            config.chrome.operation_timeout = Duration::from_millis(timeout);
+        }
         config.cloudflare.account_id = env.get("CLOUDFLARE_ACCOUNT_ID").unwrap_or_default();
         config.cloudflare.api_token = env.get("CLOUDFLARE_API_TOKEN").unwrap_or_default();
         config.gotenberg.url = env.get("GOTENBERG_URL").unwrap_or(config.gotenberg.url);
@@ -239,5 +283,19 @@ impl std::fmt::Debug for PdfConfig {
             .field("chrome", &self.chrome)
             .field("weasyprint", &self.weasyprint)
             .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for CloudflareConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CloudflareConfig")
+            .field("account_id", &self.account_id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for GotenbergConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GotenbergConfig").finish_non_exhaustive()
     }
 }

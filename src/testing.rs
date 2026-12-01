@@ -1,21 +1,34 @@
+//! PDF fakes and assertions for application tests without external rendering tools.
+
 use crate::{Error, PdfBuilder, PdfDocument, RenderRequest, Result, drivers::PdfDriver};
 use lopdf::{Document, dictionary};
 use std::sync::{Arc, Mutex};
 
+/// Output operation intercepted by [`PdfFake`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Operation {
+    /// PDF bytes requested.
     Generated,
+    /// Save requested at this path.
     Saved(String),
+    /// HTTP response requested.
     Responded,
+    /// Queued save requested at this path.
     Queued(String),
 }
+/// A snapshot of one intercepted output operation.
 #[derive(Debug, Clone)]
 pub struct RecordedPdf {
+    /// Requested output operation.
     pub operation: Operation,
+    /// Original document configuration.
     pub document: PdfDocument,
+    /// Resolved templates and validated options.
     pub request: RenderRequest,
+    /// Whether the builder requested an HTTP attachment disposition.
     pub download: bool,
 }
+/// Shared recorder. Clones observe the same operations.
 #[derive(Debug, Clone, Default)]
 pub struct PdfFake {
     records: Arc<Mutex<Vec<RecordedPdf>>>,
@@ -38,12 +51,15 @@ impl PdfFake {
             });
         Ok(())
     }
+    /// Clone recorded operations in execution order.
     pub fn records(&self) -> Vec<RecordedPdf> {
         self.records.lock().expect("PDF fake lock poisoned").clone()
     }
+    /// Assert that a save matches the document and path predicate.
     pub fn assert_saved(&self, predicate: impl Fn(&RecordedPdf, &str) -> bool) {
         assert!(self.records().iter().any(|record| matches!(&record.operation, Operation::Saved(path) if predicate(record, path))), "no matching saved PDF");
     }
+    /// Assert that an HTTP response matches the predicate.
     pub fn assert_responded_with_pdf(&self, predicate: impl Fn(&RecordedPdf) -> bool) {
         assert!(
             self.records()
@@ -52,9 +68,11 @@ impl PdfFake {
             "no matching PDF response"
         );
     }
+    /// Assert that a queued save matches the document and path predicate.
     pub fn assert_queued(&self, predicate: impl Fn(&RecordedPdf, &str) -> bool) {
         assert!(self.records().iter().any(|record| matches!(&record.operation, Operation::Queued(path) if predicate(record, path))), "no matching queued PDF");
     }
+    /// Assert that no queued save was requested.
     pub fn assert_not_queued(&self) {
         assert!(
             !self
@@ -64,6 +82,7 @@ impl PdfFake {
             "a PDF was queued"
         );
     }
+    /// Assert that a recorded document used the named body view.
     pub fn assert_view_is(&self, name: &str) {
         assert!(
             self.records().iter().any(|record| record
@@ -74,6 +93,7 @@ impl PdfFake {
             "no matching view"
         );
     }
+    /// Assert that a recorded body view received the expected data value.
     pub fn assert_view_has(&self, key: &str, value: &serde_json::Value) {
         assert!(
             self.records().iter().any(|record| record
@@ -84,6 +104,7 @@ impl PdfFake {
             "no matching view data"
         );
     }
+    /// Assert that one document contains all strings across its body, header, and footer.
     pub fn assert_see(&self, strings: &[&str]) {
         assert!(
             self.records()
@@ -98,6 +119,7 @@ impl PdfFake {
             "no PDF contains all strings"
         );
     }
+    /// Assert that no document contains the string in its body, header, or footer.
     pub fn assert_dont_see(&self, text: &str) {
         assert!(
             self.records().iter().all(|record| [
@@ -110,6 +132,7 @@ impl PdfFake {
             "PDF contains unexpected text"
         );
     }
+    /// Assert that a recorded document's browser options match the predicate.
     pub fn assert_browser_options(
         &self,
         predicate: impl Fn(&std::collections::BTreeMap<String, serde_json::Value>) -> bool,
@@ -123,7 +146,8 @@ impl PdfFake {
     }
 }
 
-#[derive(Clone, Default)]
+/// Deterministic one-page renderer for tests that need actual PDF bytes.
+#[derive(Debug, Clone, Default)]
 pub struct FakeDriver;
 impl PdfDriver for FakeDriver {
     fn generate_pdf(&self, _request: &RenderRequest) -> Result<Vec<u8>> {
@@ -137,6 +161,7 @@ impl PdfDriver for FakeDriver {
     }
 }
 
+/// Create a valid, blank, single-page Letter PDF.
 pub fn dummy_pdf() -> Result<Vec<u8>> {
     let mut document = Document::with_version("1.7");
     let pages = document.new_object_id();

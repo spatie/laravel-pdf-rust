@@ -10,8 +10,10 @@ Run these checks from the repository root:
 ./scripts/check-msrv
 ```
 
-The scripts run formatting, strict Clippy, tests against the registry framework, executable Markdown, warning-free rustdoc, guide validation and dependency audits. The MSRV script checks Rust 1.99 separately. No bundled framework is used.
-
-Install `cargo-audit` with `cargo install cargo-audit --locked`. Advisory checks require network access to the RustSec database. CI runs stable checks on Linux, macOS and Windows, with separate MSRV and security audit jobs on Linux.
-
-The default suite includes real SQLite queue execution through `queue:work`, alongside framework view, HTTP, storage, cache, and mail tests. CI has a Chromium job that renders an invoice from MiniJinja and checks PDF text through responses, storage, and queue execution. Other renderer tests remain opt-in. See the [README renderer test instructions](https://github.com/spatie/laravel-pdf-rust/blob/main/README.md#renderer-tests) for Chromium, WeasyPrint and PHP dependencies.
+- `scripts/check` runs formatting, strict Clippy, public API tests, executable Markdown, warning-free rustdoc, guide validation, and dependency audits.
+- `scripts/check-msrv` checks Rust 1.99 separately.
+- Install `cargo-audit` with `cargo install cargo-audit --locked --version 0.23.0`. Advisory checks need access to the RustSec database.
+- CI tests stable Rust on Linux, macOS, and Windows, with separate MSRV and security jobs on Linux.
+- Public API tests exercise framework views, HTTP, storage, cache, mail, and a real SQLite queue worker.
+- A Chromium CI job renders a MiniJinja invoice and checks PDF text through responses, storage, and queue execution. Other renderer tests remain opt-in. See the [renderer test instructions](https://github.com/spatie/laravel-pdf-rust/blob/main/README.md#renderer-tests) for runtime dependencies.
+- Every Markdown guide is discovered recursively by `build.rs` and included in `cargo test --doc`. New guides need no manual doctest registration.

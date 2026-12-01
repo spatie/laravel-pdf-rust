@@ -1,3 +1,5 @@
+//! Public PDF workflows through framework views, responses, disks, queues, and mail.
+
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http_body_util::BodyExt;
 use laravel::{
@@ -357,7 +359,7 @@ async fn invalid_options_are_rejected_before_rendering() {
                 .is_err()
         );
     }
-    for ranges in ["", "0", "3-1", "1-2-3", "-1", "1,"] {
+    for ranges in ["", "0", "3-1", "1-2-3", "-1", "1,", "1--2", "4294967296"] {
         assert!(
             builder
                 .clone()
@@ -383,6 +385,62 @@ async fn invalid_options_are_rejected_before_rendering() {
             .is_err()
     );
     assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn renderer_process_failure_retains_exit_status_without_stderr() {
+    let driver = drivers::WeasyPrintDriver {
+        binary: "/bin/sh".into(),
+        arguments: vec![
+            "-c".into(),
+            "echo credential-fixture-391 >&2; exit 23".into(),
+        ],
+        ..Default::default()
+    };
+    let error = PdfBuilder::new(driver)
+        .html("Invoice 391")
+        .generate_pdf_content()
+        .await
+        .unwrap_err();
+    assert!(!error.to_string().contains("credential-fixture-391"));
+    assert!(matches!(error, Error::Process(status) if status.code() == Some(23)));
+}
+
+#[tokio::test]
+async fn renderer_panic_returns_a_typed_task_error() {
+    struct PanickingDriver;
+
+    impl PdfDriver for PanickingDriver {
+        fn generate_pdf(&self, _: &RenderRequest) -> Result<Vec<u8>> {
+            panic!("renderer fixture panic");
+        }
+
+        fn cache_identity(&self) -> String {
+            "panicking-fixture".into()
+        }
+    }
+
+    assert!(matches!(
+        PdfBuilder::new(PanickingDriver).generate_pdf_content().await,
+        Err(Error::Task(error)) if error.is_panic()
+    ));
+}
+
+#[test]
+fn valid_page_ranges_and_scale_boundaries_are_preserved() -> Result<()> {
+    for scale in [0.1, 2.0] {
+        let request = PdfBuilder::new(FakeDriver)
+            .scale(scale)
+            .page_ranges("1, 3-5, 8-8, 4294967295")
+            .request()?;
+        assert_eq!(request.options.scale, Some(scale));
+        assert_eq!(
+            request.options.page_ranges.as_deref(),
+            Some("1, 3-5, 8-8, 4294967295")
+        );
+    }
+    Ok(())
 }
 
 #[tokio::test]

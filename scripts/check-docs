@@ -1,74 +1,52 @@
 #!/usr/bin/env python3
-"""Check the guide inventory and coverage by executable Rust examples."""
-import json
+"""Validate guide metadata, executable examples, and local links."""
 from pathlib import Path
 import re
 import sys
 from urllib.parse import unquote, urlsplit
 
 root = Path(__file__).resolve().parent.parent
-inventory = json.loads((root / "tests/fixtures/php-docs.json").read_text())
-includes = (root / "src/doc_examples.rs").read_text()
+pages = sorted((root / "docs").rglob("*.md"))
 errors = []
-
-
-def structure(text):
-    frontmatter = text.split("---", 2)[1]
-    headings = []
-    fenced = False
-    for line in text.splitlines():
-        if line.startswith("```"):
-            fenced = not fenced
-        elif not fenced and re.match(r"^#{1,6} ", line):
-            headings.append(line)
-    return frontmatter, headings
-
-
-actual = {str(path.relative_to(root / "docs")) for path in (root / "docs").rglob("*.md")}
-expected_pages = set(inventory["pages"]) | {"testing.md"}
-if actual != expected_pages:
-    errors.append(f"page inventory differs: {actual ^ expected_pages}")
 rust_fences = 0
-for name, expected in inventory["pages"].items():
-    path = root / "docs" / name
-    if not path.exists():
-        continue
+
+for path in [root / "README.md", *pages]:
     text = path.read_text()
-    frontmatter, headings = structure(text)
-    if name == "_index.md" and not (
-        re.search(r"^title: v1$", frontmatter, re.M)
-        and re.search(r"^branch: main$", frontmatter, re.M)
-    ):
-        errors.append("_index.md: main must be labeled v1")
-    if name != "_index.md" and frontmatter != expected["frontmatter"]:
-        errors.append(f"{name}: PHP page title/weight changed")
+    name = path.relative_to(root)
+    if path in pages:
+        sections = text.split("---", 2)
+        if len(sections) != 3 or sections[0].strip():
+            errors.append(f"{name}: missing frontmatter")
+        elif not re.search(r"^title: .+", sections[1], re.M):
+            errors.append(f"{name}: missing title")
+        elif path == root / "docs/_index.md":
+            for field in ("title: v1", "branch: main"):
+                if field not in sections[1].splitlines():
+                    errors.append(f"{name}: missing {field}")
+        elif re.search(r"^weight:", sections[1], re.M) and not re.search(r"^weight: \d+$", sections[1], re.M):
+            errors.append(f"{name}: weight must be numeric")
+
     fences = re.findall(r"^```([^\n]*)", text, re.M)
     if len(fences) % 2:
         errors.append(f"{name}: unclosed code fence")
     for language in fences[::2]:
         if not language or language in ("php", "ignore"):
-            errors.append(f"{name}: unadapted or untyped fence {language!r}")
+            errors.append(f"{name}: untyped or unsupported fence {language!r}")
         if language.startswith("rust"):
             rust_fences += 1
             if language != "rust":
-                errors.append(f"{name}: Rust snippet must execute, not just compile or skip")
-            if f'../docs/{name}' not in includes:
-                errors.append(f"{name}: Rust snippet not included in doctests")
+                errors.append(f"{name}: Rust examples must execute")
 
-for path in [root / "README.md", *(root / "docs").rglob("*.md")]:
-    text = path.read_text()
-    if "laravel rust" in text.lower():
-        errors.append(f"{path}: forbidden public-facing wording")
     for target in re.findall(r"!?\[[^\]]*\]\(([^\s)]+)(?:\s+[^)]*)?\)", text):
         parsed = urlsplit(target)
         if parsed.scheme or not parsed.path:
             continue
         resolved = (path.parent / unquote(parsed.path)).resolve()
         if not resolved.is_file():
-            errors.append(f"{path.relative_to(root)}: broken local link {target}")
-        elif path.is_relative_to(root / "docs") and not resolved.is_relative_to(root / "docs"):
-            errors.append(f"{path.relative_to(root)}: use a GitHub URL for repository-root link {target}")
+            errors.append(f"{name}: broken local link {target}")
+        elif path in pages and not resolved.is_relative_to(root / "docs"):
+            errors.append(f"{name}: use a GitHub URL for repository-root link {target}")
 
 if errors:
     sys.exit("\n".join(errors))
-print(f"Docs: {len(inventory['pages'])} guide paths checked; testing guide present; {rust_fences} Rust examples covered")
+print(f"Docs: {len(pages)} guides checked; {rust_fences} executable Rust examples")

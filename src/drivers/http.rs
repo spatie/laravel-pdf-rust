@@ -22,34 +22,33 @@ fn response(response: reqwest::Result<Response>, limit: u64) -> Result<Vec<u8>> 
         }
     })?;
     if !response.status().is_success() {
-        return Err(Error::Backend(format!(
-            "PDF service returned HTTP {}",
-            response.status().as_u16()
-        )));
+        return Err(Error::HttpStatus(response.status()));
     }
     let mut bytes = Vec::new();
     response
         .take(limit.saturating_add(1))
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > limit {
-        return Err(Error::Backend("PDF service exceeded response limit".into()));
+        return Err(Error::ResponseTooLarge { limit });
     }
     if !bytes.starts_with(b"%PDF-") {
-        return Err(Error::Backend(
-            "PDF service returned non-PDF content".into(),
-        ));
+        return Err(Error::InvalidOutput("PDF"));
     }
     Ok(bytes)
 }
 
 /// Credentials never appear in Debug or HTTP error bodies.
+#[must_use]
 pub struct CloudflareDriver {
     endpoint: String,
     token: String,
+    /// HTTP deadline, 60 seconds by default.
     pub timeout: Duration,
+    /// Maximum response size, 64 MiB by default.
     pub max_bytes: u64,
 }
 impl CloudflareDriver {
+    /// Create a Cloudflare renderer, rejecting an empty token or invalid account identifier.
     pub fn new(account: &str, token: impl Into<String>) -> Result<Self> {
         let token = token.into();
         if account.is_empty()
@@ -119,13 +118,18 @@ impl PdfDriver for CloudflareDriver {
     }
 }
 
+/// Render through a Gotenberg service. Debug omits the URL and authentication.
+#[must_use]
 pub struct GotenbergDriver {
     url: String,
     auth: Option<(String, String)>,
+    /// HTTP deadline, 60 seconds by default; extended for explicit readiness waits.
     pub timeout: Duration,
+    /// Maximum response size, 64 MiB by default.
     pub max_bytes: u64,
 }
 impl GotenbergDriver {
+    /// Connect to a service base URL, with or without a trailing slash.
     pub fn new(url: impl Into<String>) -> Self {
         Self {
             url: url.into().trim_end_matches('/').into(),
@@ -134,6 +138,7 @@ impl GotenbergDriver {
             max_bytes: 64 * 1024 * 1024,
         }
     }
+    /// Authenticate requests with HTTP Basic authentication.
     pub fn basic_auth(mut self, username: impl Into<String>, password: impl Into<String>) -> Self {
         self.auth = Some((username.into(), password.into()));
         self
@@ -206,5 +211,23 @@ impl PdfDriver for GotenbergDriver {
     }
     fn supports_readiness(&self) -> bool {
         true
+    }
+}
+
+impl std::fmt::Debug for CloudflareDriver {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CloudflareDriver")
+            .field("timeout", &self.timeout)
+            .field("max_bytes", &self.max_bytes)
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for GotenbergDriver {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GotenbergDriver")
+            .field("timeout", &self.timeout)
+            .field("max_bytes", &self.max_bytes)
+            .finish_non_exhaustive()
     }
 }

@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
-cargo +1.99.0 check --locked --all-targets
-cargo +1.99.0 test --locked --all-targets
-cargo +1.99.0 test --locked --doc
+export RUSTFLAGS='-D warnings'
+export RUSTDOCFLAGS='-D warnings'
+cargo +1.99.0 check --locked --all-targets --all-features
+cargo +1.99.0 test --locked --all-targets --all-features
+cargo +1.99.0 test --locked --doc --all-features

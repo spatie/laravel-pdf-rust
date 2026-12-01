@@ -1,5 +1,5 @@
-//! Contracts adapted from ConfigurationTest, CacheBuilderTest, DefaultPdfTest,
-//! EncryptsPdfTest, and QueuedPdfTest in spatie/laravel-pdf at a89a85ba.
+//! Contracts adapted from `ConfigurationTest`, `CacheBuilderTest`, `DefaultPdfTest`,
+//! `EncryptsPdfTest`, and `QueuedPdfTest` in spatie/laravel-pdf at a89a85ba.
 
 use std::{
     sync::{
@@ -91,7 +91,11 @@ async fn provider_selects_registered_driver_and_caches_with_configured_store_pre
             .is_some()
     );
     // Per-document options must not leak back into the singleton's defaults.
-    pdf.landscape().name("changed").header_html("header");
+    let changed = pdf.landscape().name("changed").header_html("header");
+    assert_eq!(
+        changed.request()?.options.orientation,
+        Orientation::Landscape
+    );
     let fresh = factory.builder();
     assert_eq!(fresh.document.options.orientation, Orientation::Portrait);
     assert!(fresh.document.name.is_empty());
@@ -284,5 +288,43 @@ fn factory_decryption_uses_the_configured_encrypter_for_bytes_and_files() -> Res
     let file = tempfile::NamedTempFile::new()?;
     std::fs::write(file.path(), b"encrypted")?;
     assert_eq!(factory.decrypt_file(file.path(), "owner")?, b"custom:owner");
+    Ok(())
+}
+
+#[test]
+fn provider_and_standalone_renderers_share_timeout_defaults() {
+    let config = PdfConfig::from_env(&Env::default());
+    assert_eq!(config.chrome.operation_timeout, Duration::from_secs(30));
+    assert_eq!(config.weasyprint.timeout, Duration::from_secs(30));
+    assert_eq!(
+        config.chrome.operation_timeout,
+        drivers::ChromeConfig::default().operation_timeout
+    );
+    assert_eq!(
+        config.weasyprint.timeout,
+        drivers::WeasyPrintDriver::default().timeout
+    );
+}
+
+#[test]
+fn debug_output_omits_renderer_credentials() -> Result<()> {
+    let secret = "credential-fixture-391";
+    let cloudflare = drivers::CloudflareDriver::new("account", secret)?;
+    let gotenberg = drivers::GotenbergDriver::new(format!("https://user:{secret}@example.test"))
+        .basic_auth("user", secret);
+    let mut chrome = drivers::ChromeConfig::default();
+    chrome.environment.insert("TOKEN".into(), secret.into());
+    chrome.flags.push(format!("--proxy-server={secret}"));
+    let mut php = drivers::PhpBridgeDriver::new(drivers::PhpEngine::Lambda, "vendor/autoload.php");
+    php.config = serde_json::json!({"token": secret});
+    let config = PdfConfig::from_env(&Env::from_iter([
+        ("CLOUDFLARE_API_TOKEN", secret),
+        ("GOTENBERG_PASSWORD", secret),
+    ]));
+    let debug = format!(
+        "{cloudflare:?} {gotenberg:?} {chrome:?} {php:?} {:?} {:?}",
+        config.cloudflare, config.gotenberg
+    );
+    assert!(!debug.contains(secret), "credentials leaked through Debug");
     Ok(())
 }

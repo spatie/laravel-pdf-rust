@@ -1,3 +1,5 @@
+//! Opt-in tests that render documents with installed engines and inspect their output.
+
 use spatie_pdf::{
     drivers::{ChromeConfig, ChromeDriver, PhpBridgeDriver, PhpEngine, WeasyPrintDriver},
     *,

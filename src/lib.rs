@@ -2,7 +2,9 @@
 
 mod builder;
 pub mod config;
+mod document;
 pub mod drivers;
+mod error;
 mod factory;
 mod options;
 mod processing;
@@ -10,45 +12,24 @@ mod queue;
 pub mod testing;
 
 #[cfg(doctest)]
-mod doc_examples;
+mod doc_examples {
+    include!(concat!(env!("OUT_DIR"), "/doc_examples.rs"));
+}
 
-pub use builder::*;
+pub use builder::{DefaultPdfCache, PdfBuilder, pdf};
 pub use config::{PdfCacheConfig, PdfConfig};
+pub use document::{PdfDocument, RenderRequest, View};
+pub use error::{Error, Result};
 pub use factory::{PdfFactory, service_provider};
 pub use options::*;
 pub use processing::{DefaultPdfEncrypter, PdfEncrypter, PdfPostProcessor, decrypt, decrypt_file};
 pub use queue::GeneratePdfJob;
 
-pub type Result<T> = std::result::Result<T, Error>;
-
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error("invalid PDF input: {0}")]
-    Invalid(String),
-    #[error("driver does not support {0}")]
-    Unsupported(&'static str),
-    #[error("PDF operation timed out")]
-    Timeout,
-    #[error("PDF backend failed: {0}")]
-    Backend(String),
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    #[error(transparent)]
-    Json(#[from] serde_json::Error),
-    #[error("framework operation failed: {0}")]
-    Framework(laravel::Error),
-    #[error(transparent)]
-    Pdf(#[from] lopdf::Error),
-}
-
-impl From<laravel::Error> for Error {
-    fn from(error: laravel::Error) -> Self {
-        Self::Framework(error)
-    }
-}
-
+/// HTML that starts a new printed page.
 pub const PAGE_BREAK: &str = "<div style=\"page-break-after: always;\"></div>";
+/// Header or footer placeholder for the current page number.
 pub const PAGE_NUMBER: &str = "<span class=\"pageNumber\"></span>";
+/// Header or footer placeholder for the document's page count.
 pub const TOTAL_PAGES: &str = "<span class=\"totalPages\"></span>";
 
 /// Inline bytes explicitly loaded by the application. No implicit URL or file access.

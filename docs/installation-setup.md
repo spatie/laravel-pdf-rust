@@ -3,7 +3,10 @@ title: Installation & setup
 weight: 4
 ---
 
-This package is not published to crates.io. Add a Git dependency:
+1. Use Rust 1.99 or newer.
+2. Add the Git dependency and framework features below. The package is not published to crates.io.
+3. Install a renderer's requirements.
+4. Register the factory in web and worker applications using the example below.
 
 ```toml
 [dependencies]
@@ -17,7 +20,7 @@ Enable the framework features your application needs, such as `database-sqlite` 
 
 Requires Rust 1.99+. This package uses `laravel-rust` 0.1.0 with MiniJinja enabled. Set the driver on your application's default builder, select `LARAVEL_PDF_DRIVER`, or choose a registered driver with `PdfFactory::driver`. The provider reads environment defaults into `PdfConfig`; application config files can override them.
 
-### Browsershot driver (default)
+### Browsershot driver
 
 The Browsershot driver requires PHP and the `spatie/browsershot` package:
 
@@ -80,13 +83,11 @@ You'll need to install the Chrome/Chromium binary. You can find the instructions
 
 See [Using the Chrome driver](drivers/using-the-chrome-driver.md) for more details on configuration, supported options, and limitations.
 
-## Laravel Boost
+## Registering the factory
 
-Use your editor's Rust language support for completion and diagnostics.
-
-## Publishing the config file
-
-There is no vendor-publish command. Create a `PdfFactory` with your default builder and register `service_provider(factory)` with your application. The provider registers typed settings, built-in driver selection, and the factory for injection. See [configuration](drivers/configuration.md).
+- Create a `PdfFactory` with your default builder.
+- Register `service_provider(factory)` with your application. It uses package-tools to register typed settings and the factory for injection.
+- Override environment-backed defaults through the application's typed `PdfConfig` section. See [configuration](drivers/configuration.md).
 
 For example, with Chrome as the default:
 

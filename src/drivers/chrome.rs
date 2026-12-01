@@ -12,13 +12,20 @@ use std::{
 };
 use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Native Chromium process configuration.
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ChromeConfig {
+    /// Executable path, `chromium` by default.
     pub binary: PathBuf,
+    /// Disable sandboxing only on an already isolated worker.
     pub no_sandbox: bool,
+    /// Deadline for browser startup, 30 seconds by default.
     pub startup_timeout: Duration,
+    /// Deadline for each `DevTools` operation, 30 seconds by default.
     pub operation_timeout: Duration,
+    /// Extra Chromium arguments, passed without a shell.
     pub flags: Vec<String>,
+    /// Environment overrides for the browser process. Debug omits these values.
     pub environment: BTreeMap<String, String>,
 }
 impl Default for ChromeConfig {
@@ -35,10 +42,13 @@ impl Default for ChromeConfig {
 }
 
 /// Renders trusted HTML. Browser subresources can access the worker's network.
+#[derive(Debug)]
 pub struct ChromeDriver {
+    /// Browser process and protocol settings.
     pub config: ChromeConfig,
 }
 impl ChromeDriver {
+    /// Use the worker's network and filesystem access for trusted documents.
     pub fn trusted_network(config: ChromeConfig) -> Self {
         Self { config }
     }
@@ -264,5 +274,16 @@ impl PdfDriver for ChromeDriver {
     }
     fn supports_readiness(&self) -> bool {
         true
+    }
+}
+
+impl std::fmt::Debug for ChromeConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChromeConfig")
+            .field("binary", &self.binary)
+            .field("no_sandbox", &self.no_sandbox)
+            .field("startup_timeout", &self.startup_timeout)
+            .field("operation_timeout", &self.operation_timeout)
+            .finish_non_exhaustive()
     }
 }

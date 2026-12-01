@@ -6,6 +6,7 @@ use spatie_package_tools::Package;
 
 use crate::{drivers::PdfDriver, *};
 
+/// Application-local defaults and named renderers, registered through [`service_provider`].
 #[derive(Clone)]
 pub struct PdfFactory {
     defaults: PdfBuilder,
@@ -14,6 +15,7 @@ pub struct PdfFactory {
 }
 
 impl PdfFactory {
+    /// Create a factory from the application's default PDF builder.
     pub fn new(defaults: PdfBuilder) -> Self {
         Self {
             defaults,
@@ -22,20 +24,24 @@ impl PdfFactory {
         }
     }
 
+    /// Replace defaults used by subsequent documents.
     pub fn defaults(&mut self, defaults: PdfBuilder) {
         self.defaults = defaults;
     }
 
+    /// Start an independent document with application defaults.
     pub fn builder(&self) -> PdfBuilder {
         let mut builder = self.defaults.clone();
         builder.cache_config = self.config.cache.clone();
         builder
     }
 
+    /// Start a document from HTML using application defaults.
     pub fn html(&self, html: impl Into<String>) -> PdfBuilder {
         self.builder().html(html)
     }
 
+    /// Start a document from an application template and its data.
     pub fn view(&self, name: impl Into<String>, data: Value) -> PdfBuilder {
         self.builder().view(name, data)
     }
@@ -45,6 +51,7 @@ impl PdfFactory {
         self.defaults.encrypter.decrypt(bytes, password)
     }
 
+    /// Read and decrypt a local file using the application's encrypter.
     pub fn decrypt_file(
         &self,
         path: impl AsRef<std::path::Path>,
@@ -53,10 +60,12 @@ impl PdfFactory {
         self.decrypt(&std::fs::read(path)?, password)
     }
 
+    /// Register a named renderer, replacing a previous registration of that name.
     pub fn register_driver(&mut self, name: impl Into<String>, driver: impl PdfDriver + 'static) {
         self.drivers.insert(name.into(), Arc::new(driver));
     }
 
+    /// Start a document with a named renderer. Explicit registrations override built-ins.
     pub fn driver(&self, name: &str) -> Result<PdfBuilder> {
         let mut builder = self.builder();
         builder.driver = match self.drivers.get(name) {
@@ -94,6 +103,16 @@ impl PdfFactory {
             }
         }
         Err(Error::Invalid("queued PDF driver is not registered".into()))
+    }
+}
+
+impl std::fmt::Debug for PdfFactory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PdfFactory")
+            .field("defaults", &self.defaults)
+            .field("drivers", &self.drivers.keys())
+            .field("config", &self.config)
+            .finish()
     }
 }
 

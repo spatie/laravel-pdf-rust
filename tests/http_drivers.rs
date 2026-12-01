@@ -1,3 +1,5 @@
+//! HTTP renderer contracts exercised against local protocol fixtures.
+
 use spatie_pdf::{
     drivers::{CloudflareDriver, GotenbergDriver},
     *,
@@ -145,25 +147,26 @@ async fn http_failures_are_redacted_and_invalid_or_oversized_pdfs_are_rejected()
         .await
         .unwrap_err();
     assert!(!error.to_string().contains("secret-token"));
-    assert!(error.to_string().contains("500"));
+    assert!(matches!(
+        error,
+        Error::HttpStatus(http::StatusCode::INTERNAL_SERVER_ERROR)
+    ));
     request.join().unwrap();
     let (url, request) = server(200, b"<html>not PDF</html>".to_vec());
-    assert!(
+    assert!(matches!(
         PdfBuilder::new(GotenbergDriver::new(url))
             .generate_pdf_content()
-            .await
-            .is_err()
-    );
+            .await,
+        Err(Error::InvalidOutput("PDF"))
+    ));
     request.join().unwrap();
     let (url, request) = server(200, testing::dummy_pdf()?);
     let mut driver = CloudflareDriver::new("account", "token")?.endpoint(url);
     driver.max_bytes = 10;
-    assert!(
-        PdfBuilder::new(driver)
-            .generate_pdf_content()
-            .await
-            .is_err()
-    );
+    assert!(matches!(
+        PdfBuilder::new(driver).generate_pdf_content().await,
+        Err(Error::ResponseTooLarge { limit: 10 })
+    ));
     request.join().unwrap();
     assert!(
         PdfBuilder::new(CloudflareDriver::new("account", "token")?)

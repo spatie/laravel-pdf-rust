@@ -9,7 +9,9 @@ pub use process::{PhpBridgeDriver, PhpEngine, WeasyPrintDriver};
 use crate::{RenderRequest, Result};
 use sha2::{Digest, Sha256};
 
+/// Blocking renderer extension point. Builders run generation on a Tokio blocking task.
 pub trait PdfDriver: Send + Sync {
+    /// Render the resolved request to bytes beginning with a PDF signature.
     fn generate_pdf(&self, request: &RenderRequest) -> Result<Vec<u8>>;
     /// Browser screenshots for `.save("document.png")`.
     fn generate_png(&self, _request: &RenderRequest) -> Result<Vec<u8>> {
@@ -17,9 +19,11 @@ pub trait PdfDriver: Send + Sync {
     }
     /// Stable across workers, different for every output-affecting configuration.
     fn cache_identity(&self) -> String;
+    /// Whether this renderer implements JavaScript readiness conditions.
     fn supports_readiness(&self) -> bool {
         false
     }
+    /// Render directly to a local path without builder caching or post-processing.
     fn save_pdf(&self, request: &RenderRequest, path: &std::path::Path) -> Result<()> {
         std::fs::write(path, self.generate_pdf(request)?)?;
         Ok(())
