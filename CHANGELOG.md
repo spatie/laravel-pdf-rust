@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-01
+
+- Add `cache_until_timestamp` for native Laravel deadlines and make existing `cache_until(SystemTime)` respect the application clock.
+- Let applications choose their view engine instead of enabling MiniJinja transitively. Applications rendering `.html` views must enable Laravel's `minijinja` feature themselves.
+- Cover frozen-clock cache boundaries and document engine selection and native deadlines.
+
+## 0.1.0
 
 - Update the pinned package-tools revision to `f6bd3392` and regenerate the lockfile.
 - Document the public API and enforce missing-docs, Debug, and selected pedantic Clippy lints.

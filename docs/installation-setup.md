@@ -4,21 +4,21 @@ weight: 4
 ---
 
 1. Use Rust 1.99 or newer.
-2. Add version 0.1.0 from crates.io and the framework features below.
+2. Add version 0.2.0 from crates.io and the framework features below.
 3. Install a renderer's requirements.
 4. Register the factory in web and worker applications using the example below.
 
 ```toml
 [dependencies]
-spatie-laravel-pdf = "0.1.0"
+spatie-laravel-pdf = "0.2.0"
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["minijinja"] }
 ```
 
-Enable the framework features your application needs, such as `database-sqlite` for its SQLite queue connection or `s3` for S3 storage. Database queue applications must run the framework's queue-table migration and `queue:work` worker. The package enables MiniJinja but does not choose your database or storage backend. Use a Tokio runtime for standalone async calls; framework handlers already run within one.
+Enable the framework features your application needs, such as `database-sqlite` for its SQLite queue connection or `s3` for S3 storage. Database queue applications must run the framework's queue-table migration and `queue:work` worker. The package does not choose a view engine, database or storage backend. The example enables MiniJinja for `.html` views; omit it for raw HTML or register another native view engine. Use a Tokio runtime for standalone async calls; framework handlers already run within one.
 
 ## Choosing a driver
 
-Requires Rust 1.99+. This package uses `laravel-rust` 0.1.0 with MiniJinja enabled. Set the driver on your application's default builder, select `LARAVEL_PDF_DRIVER`, or choose a registered driver with `PdfFactory::driver`. The provider reads environment defaults into `PdfConfig`; application config files can override them.
+Requires Rust 1.99+. This package uses `laravel-rust` 0.1.0. Set the driver on your application's default builder, select `LARAVEL_PDF_DRIVER`, or choose a registered driver with `PdfFactory::driver`. The provider reads environment defaults into `PdfConfig`; application config files can override them.
 
 ### Browsershot driver
 

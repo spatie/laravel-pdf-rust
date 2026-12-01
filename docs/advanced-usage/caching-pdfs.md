@@ -24,7 +24,22 @@ let bytes = pdf.generate_pdf_content().await?;
 # Ok::<(), spatie_pdf::Error>(())
 ```
 
-Use a shared store for multiple workers; `memory` is application-local. The default TTL from `cache()` is one day. `cache_for` accepts a `Duration`, `cache_until` accepts a `SystemTime`, and zero TTL never retains the value. The framework requires a finite TTL, so the old `cache_forever` method is removed rather than approximated with a large timeout.
+Use a shared store for multiple workers; `memory` is application-local. The default TTL from `cache()` is one day. `cache_for` accepts a `Duration`, `cache_until` accepts a `SystemTime`, and `cache_until_timestamp` accepts Laravel's native `Timestamp`. Both deadline methods calculate a lifetime against `laravel::now()` when you configure the builder, so application time travel controls the result. Past deadlines and zero TTL never retain the value. The framework requires a finite TTL, so the old `cache_forever` method is removed rather than approximated with a large timeout.
+
+```rust
+# mod app { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/docs.rs")); }
+# app::run(async || {
+use laravel::time::{Dates, ToSpan};
+use spatie_pdf::{PdfBuilder, testing::FakeDriver};
+
+let pdf = PdfBuilder::new(FakeDriver)
+    .html("<h1>spatie.be invoice</h1>")
+    .cache_until_timestamp(laravel::now().plus(30.minutes()).timestamp());
+# let _ = pdf;
+# Ok(())
+# })?;
+# Ok::<(), spatie_pdf::Error>(())
+```
 
 Cache keys include rendered body, header/footer, options, metadata, encryption settings, and driver/encrypter/post-processor identities. Names and response headers do not affect PDF bytes. `cache_key` overrides the fingerprint, so include tenant and version identifiers yourself. `dont_cache` bypasses the cache.
 

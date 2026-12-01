@@ -273,13 +273,21 @@ impl PdfBuilder {
         self.cache_ttl = Some(ttl);
         self
     }
-    /// Cache until a deadline. A past deadline regenerates each time.
+    /// Cache until a system-time deadline, relative to Laravel's application clock
+    /// (or the system clock outside an application).
+    /// A past deadline regenerates each time.
     pub fn cache_until(self, deadline: std::time::SystemTime) -> Self {
         self.cache_for(
             deadline
-                .duration_since(std::time::SystemTime::now())
+                .duration_since(laravel::time::Moment::from(Duration::ZERO).time())
                 .unwrap_or_default(),
         )
+    }
+    /// Cache until a native timestamp, relative to Laravel's application clock
+    /// (or the system clock outside an application).
+    /// A past deadline regenerates each time.
+    pub fn cache_until_timestamp(self, deadline: laravel::time::Timestamp) -> Self {
+        self.cache_for(laravel::time::Moment::from(deadline).remaining())
     }
     /// Enable caching with a key that replaces the automatic content fingerprint.
     pub fn cache_key(mut self, key: impl Into<String>) -> Self {

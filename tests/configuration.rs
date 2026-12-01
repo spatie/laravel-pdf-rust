@@ -45,6 +45,7 @@ fn application() -> Application {
     );
     factory.register_driver("counter", CountingDriver(count.clone()));
     Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
         .replace_env(Env::from_iter([
             ("LARAVEL_PDF_DRIVER", "counter"),
             ("LARAVEL_PDF_CACHE_AUTOMATIC", "true"),
@@ -115,6 +116,44 @@ async fn explicit_cache_lifetime_overrides_config_defaults(app: Application) -> 
     app.travel(Duration::from_secs(13));
     pdf.generate_pdf_content().await?;
     assert_eq!(calls.load(Ordering::SeqCst), 2);
+    Ok(())
+}
+
+#[laravel::test(app = crate::application)]
+async fn cache_deadlines_follow_the_application_clock(app: Application) -> Result<()> {
+    app.travel_to(
+        "2001-02-03T04:05:06Z"
+            .parse::<laravel::time::Timestamp>()
+            .unwrap(),
+    );
+    let factory = container::resolve::<PdfFactory>().await?;
+    let calls = container::resolve::<Arc<AtomicUsize>>().await?;
+    let deadline = laravel::now().timestamp() + Duration::from_secs(20);
+    let native = factory
+        .html("Native deadline")
+        .cache_until_timestamp(deadline);
+    let system = factory
+        .html("System deadline")
+        .cache_until(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(981_173_126));
+    for pdf in [&native, &system] {
+        pdf.generate_pdf_content().await?;
+        pdf.generate_pdf_content().await?;
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    app.travel(Duration::from_secs(19));
+    native.generate_pdf_content().await?;
+    system.generate_pdf_content().await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    app.travel(Duration::from_secs(2));
+    native.generate_pdf_content().await?;
+    system.generate_pdf_content().await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+    let expired = factory
+        .html("Expired deadline")
+        .cache_until_timestamp(deadline);
+    expired.generate_pdf_content().await?;
+    expired.generate_pdf_content().await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 6);
     Ok(())
 }
 
