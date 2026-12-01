@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - 2026-12-01
+## 0.1.1 - 2026-12-01
 
 - Add `cache_until_timestamp` for native Laravel deadlines and make existing `cache_until(SystemTime)` respect the application clock.
 - Let applications choose their view engine instead of enabling MiniJinja transitively. Applications rendering `.html` views must enable Laravel's `minijinja` feature themselves.

@@ -4,17 +4,21 @@ weight: 4
 ---
 
 1. Use Rust 1.99 or newer.
-2. Add version 0.2.0 from crates.io and the framework features below.
+2. Add version 0.1.1 from crates.io and the framework features below.
 3. Install a renderer's requirements.
 4. Register the factory in web and worker applications using the example below.
 
 ```toml
 [dependencies]
-spatie-laravel-pdf = "0.2.0"
+spatie-laravel-pdf = "0.1.1"
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["minijinja"] }
 ```
 
 Enable the framework features your application needs, such as `database-sqlite` for its SQLite queue connection or `s3` for S3 storage. Database queue applications must run the framework's queue-table migration and `queue:work` worker. The package does not choose a view engine, database or storage backend. The example enables MiniJinja for `.html` views; omit it for raw HTML or register another native view engine. Use a Tokio runtime for standalone async calls; framework handlers already run within one.
+
+## Upgrading from 0.1.0
+
+Version 0.1.1 no longer enables MiniJinja transitively. If you render `.html` views, enable Laravel's `minijinja` feature explicitly as shown above. Both cache deadline methods now use the application clock, including time travel in tests; outside an application they use the system clock.
 
 ## Choosing a driver
 
