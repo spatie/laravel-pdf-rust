@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- Preserve generated keys and in-memory defaults in native test applications and executable guide fixtures.
+- Clarify provider registration and application-owned resources in the README and testing guide.
+- Runtime behavior and the public API are unchanged.
+
 ## 0.1.1 - 2026-12-01
 
 - Add `cache_until_timestamp` for native Laravel deadlines and make existing `cache_until(SystemTime)` respect the application clock.

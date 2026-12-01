@@ -4,7 +4,6 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use http_body_util::BodyExt;
 use laravel::{
     Application,
-    config::Env,
     container::Inject,
     testing::{MakesConsoleRequests, MakesHttpRequests, RunsJobs},
 };
@@ -36,7 +35,7 @@ impl PdfDriver for CountingDriver {
 
 fn application(root: &std::path::Path, factory: PdfFactory) -> Application {
     Application::configure()
-        .replace_env(Env::from_iter([("APP_BASE_PATH", root.to_str().unwrap())]))
+        .for_testing(root)
         .with_config(|config, _| {
             config.queue.default = "sync".into();
         })
@@ -263,10 +262,7 @@ mod queue_tables {
 async fn database_queue_persists_pdf_until_real_worker_handles_and_acknowledges_it() -> Result<()> {
     let root = tempfile::tempdir()?;
     let app = Application::configure()
-        .replace_env(Env::from_iter([(
-            "APP_BASE_PATH",
-            root.path().to_str().unwrap(),
-        )]))
+        .for_testing(root.path())
         .with_config(|config, _| {
             config.database.default = "sqlite".into();
             let mut connection =

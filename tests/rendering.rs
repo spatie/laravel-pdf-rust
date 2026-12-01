@@ -34,7 +34,6 @@ async fn real_framework_view_http_storage_and_queue_render_invoice_content() -> 
     use http_body_util::BodyExt;
     use laravel::{
         Application,
-        config::Env,
         container::Inject,
         testing::{MakesHttpRequests, RunsJobs},
     };
@@ -52,10 +51,7 @@ async fn real_framework_view_http_storage_and_queue_render_invoice_content() -> 
         "{% extends 'layout' %}{% block body %}<h1>Invoice {{ number }}</h1><p>{{ company }} owes {{ total * 2 }}</p>{% endblock %}",
     )?;
     let app = Application::configure()
-        .replace_env(Env::from_iter([(
-            "APP_BASE_PATH",
-            root.path().to_str().unwrap(),
-        )]))
+        .for_testing(root.path())
         .with_config(|config, _| {
             config.queue.default = "sync".into();
             let pdf = config.section_mut::<PdfConfig>();

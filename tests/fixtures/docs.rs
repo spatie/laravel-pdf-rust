@@ -48,7 +48,7 @@ pub fn run<F: AsyncFnOnce() -> Result<()>>(example: F) -> Result<()> {
     std::fs::write(templates.join("view-with-multiple-pages.html"), format!("<div>Page 1</div>{}<div>Page 2</div>", spatie_pdf::PAGE_BREAK))?;
     std::fs::write(templates.join("footer-view.html"), format!("<div>This is page {} of {}</div>", spatie_pdf::PAGE_NUMBER, spatie_pdf::TOTAL_PAGES))?;
     let app = laravel::Application::configure()
-        .replace_env(laravel::config::Env::from_iter([("APP_BASE_PATH", root.path().to_str().unwrap())]))
+        .for_testing(root.path())
         .create();
     tokio::runtime::Runtime::new().unwrap().block_on(app.scope(example))
 }

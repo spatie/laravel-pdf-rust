@@ -43,6 +43,8 @@ You can install the package with Cargo:
 cargo add spatie-laravel-pdf
 ```
 
+Register `service_provider(factory)` through your application's `with_providers` callback. The package does not choose a view engine or ship its own views, browser assets or migrations. Enable Laravel's `minijinja` feature to render application `.html` views. See [installation](https://spatie.be/docs/laravel-pdf-rust/v1/installation-setup) for configuration and factory overrides.
+
 ## Testing
 
 ```sh

@@ -46,13 +46,13 @@ fn application() -> Application {
     factory.register_driver("counter", CountingDriver(count.clone()));
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .replace_env(Env::from_iter([
+        .with_envs([
             ("LARAVEL_PDF_DRIVER", "counter"),
             ("LARAVEL_PDF_CACHE_AUTOMATIC", "true"),
             ("LARAVEL_PDF_CACHE_STORE", "memory"),
             ("LARAVEL_PDF_CACHE_TTL", "7"),
             ("QUEUE_CONNECTION", "sync"),
-        ]))
+        ])
         .with_providers(move |providers| {
             providers.add(service_provider(factory));
         })
