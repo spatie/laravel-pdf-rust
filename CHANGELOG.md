@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Allow Laravel Rust 0.1.4 and later compatible patches instead of pinning `=0.1.0`, so applications on current Laravel Rust can depend on this package. Requires package-tools 0.1.3.
+- Runtime behavior and the public API are unchanged.
+
 ## 0.1.2
 
 - Preserve generated keys and in-memory defaults in native test applications and executable guide fixtures.
