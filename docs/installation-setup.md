@@ -10,8 +10,8 @@ weight: 4
 
 ```toml
 [dependencies]
-spatie-laravel-pdf = "0.1.2"
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["minijinja"] }
+spatie-laravel-pdf = "0.1.3"
+laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["minijinja"] }
 ```
 
 Enable the framework features your application needs, such as `database-sqlite` for its SQLite queue connection or `s3` for S3 storage. Database queue applications must run the framework's queue-table migration and `queue:work` worker. The package does not choose a view engine, database or storage backend. The example enables MiniJinja for `.html` views; omit it for raw HTML or register another native view engine. Use a Tokio runtime for standalone async calls; framework handlers already run within one.
@@ -22,7 +22,7 @@ Version 0.1.1 no longer enables MiniJinja transitively. If you render `.html` vi
 
 ## Choosing a driver
 
-Requires Rust 1.99+. This package uses `laravel-rust` 0.1.0. Set the driver on your application's default builder, select `LARAVEL_PDF_DRIVER`, or choose a registered driver with `PdfFactory::driver`. The provider reads environment defaults into `PdfConfig`; application config files can override them.
+Requires Rust 1.99+. This package uses `laravel-rust` >=0.1.0, <1.0. Set the driver on your application's default builder, select `LARAVEL_PDF_DRIVER`, or choose a registered driver with `PdfFactory::driver`. The provider reads environment defaults into `PdfConfig`; application config files can override them.
 
 ### Browsershot driver
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 - Unreleased
+
+- Allow Laravel Rust and package-tools releases below 1.0 while retaining the existing minimum versions.
+- Add lowest/latest Laravel Rust compatibility checks and refresh the yanked pin-project-lite lockfile dependency.
+
 ## 0.1.2
 
 - Preserve generated keys and in-memory defaults in native test applications and executable guide fixtures.
