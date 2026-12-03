@@ -62,7 +62,7 @@ impl PdfBuilder {
                         .map(|processor| processor.cache_identity())
                         .collect::<Vec<_>>(),
                 ))?;
-                format!("{:x}", Sha256::digest(input))
+                hex::encode(Sha256::digest(input))
             };
             Some(format!("{}:{fingerprint}", cache.prefix))
         } else {

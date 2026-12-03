@@ -58,7 +58,9 @@ jobs:
           if [ -n "$GH_TOKEN" ]; then
             git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf https://github.com/
           fi
-      - uses: dtolnay/rust-toolchain@1.99.0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
       - run: ./scripts/check-msrv
   framework-rendering:

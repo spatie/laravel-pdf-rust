@@ -33,8 +33,10 @@ pub trait PdfDriver: Send + Sync {
 pub(crate) fn identity(name: &str, config: impl serde::Serialize) -> String {
     // Serialization of our concrete configuration structs cannot fail.
     format!(
-        "{name}:{:x}",
-        Sha256::digest(serde_json::to_vec(&config).expect("serializable driver configuration"))
+        "{name}:{}",
+        hex::encode(Sha256::digest(
+            serde_json::to_vec(&config).expect("serializable driver configuration")
+        ))
     )
 }
 
