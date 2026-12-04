@@ -4,6 +4,7 @@
 
 - Allow Laravel Rust and package-tools releases below 1.0 while retaining the existing minimum versions.
 - Add lowest/latest Laravel Rust compatibility checks and refresh the yanked pin-project-lite lockfile dependency.
+- Add an optional `fulgur` feature with `FulgurDriver`, which renders document-oriented HTML and CSS in process with Fulgur, without a browser, network access or system fonts.
 
 ## 0.1.2
 

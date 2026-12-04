@@ -213,7 +213,7 @@ Remote loading is disabled by default. You can also configure `font_dir` and `fo
 
 The provider reads these variables through `Env`, without changing process-global variables:
 
-- `LARAVEL_PDF_DRIVER`: `chrome`, `browsershot`, `dompdf`, `weasyprint`, `cloudflare`, `gotenberg`, `lambda`, or a name registered on your factory. Unset preserves the supplied factory driver.
+- `LARAVEL_PDF_DRIVER`: `chrome`, `browsershot`, `dompdf`, `weasyprint`, `cloudflare`, `gotenberg`, `lambda`, `fulgur` with the `fulgur` feature, or a name registered on your factory. Unset preserves the supplied factory driver.
 - `LARAVEL_PDF_CACHE_AUTOMATIC`, `LARAVEL_PDF_CACHE_STORE`, and `LARAVEL_PDF_CACHE_TTL` (seconds). Defaults are false, the framework's default store, and 86400 seconds. `.dont_cache()` opts out per document; `.cache_for()` overrides the lifetime.
 - `LARAVEL_PDF_CHROME_BINARY`, `LARAVEL_PDF_CHROME_NO_SANDBOX`, `LARAVEL_PDF_CHROME_STARTUP_TIMEOUT` (seconds), and `LARAVEL_PDF_CHROME_OPERATION_TIMEOUT` (milliseconds).
 - `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
@@ -222,6 +222,7 @@ The provider reads these variables through `Env`, without changing process-globa
 - `LARAVEL_PDF_PHP_BINARY` and `LARAVEL_PDF_PHP_AUTOLOAD` for the PHP bridge.
 - `LARAVEL_PDF_NODE_BINARY`, `LARAVEL_PDF_NPM_BINARY`, `LARAVEL_PDF_INCLUDE_PATH`, `LARAVEL_PDF_CHROME_PATH`, `LARAVEL_PDF_NODE_MODULES_PATH`, `LARAVEL_PDF_BIN_PATH`, `LARAVEL_PDF_TEMP_PATH`, `LARAVEL_PDF_WRITE_OPTIONS_TO_FILE`, and `LARAVEL_PDF_NO_SANDBOX` for Browsershot and Lambda.
 - `LARAVEL_PDF_DOMPDF_REMOTE_ENABLED`, `LARAVEL_PDF_DOMPDF_CHROOT`, `LARAVEL_PDF_DOMPDF_FONT_DIR`, and `LARAVEL_PDF_DOMPDF_FONT_CACHE`.
+- `LARAVEL_PDF_FULGUR_FONT_DIR` and `LARAVEL_PDF_FULGUR_ASSET_DIR` with the `fulgur` feature. See [the Fulgur driver](using-the-fulgur-driver.md).
 
 Use the typed section for flags, child-process environment, WeasyPrint timeout/arguments, and other settings without environment variables. Invalid booleans and numeric values cause framework startup validation to fail. Invalid selected drivers or missing selected cloud credentials fail factory resolution; unselected cloud drivers need no credentials.
 

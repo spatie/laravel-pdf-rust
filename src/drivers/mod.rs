@@ -1,8 +1,12 @@
 //! Blocking renderer adapters. Call from a blocking worker in async applications.
 mod chrome;
+#[cfg(feature = "fulgur")]
+mod fulgur;
 mod http;
 mod process;
 pub use chrome::{ChromeConfig, ChromeDriver};
+#[cfg(feature = "fulgur")]
+pub use fulgur::{FulgurConfig, FulgurDriver};
 pub use http::{CloudflareDriver, GotenbergDriver};
 pub use process::{PhpBridgeDriver, PhpEngine, WeasyPrintDriver};
 

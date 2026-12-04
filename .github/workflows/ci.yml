@@ -86,6 +86,24 @@ jobs:
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
           PDF_CHROME_NO_SANDBOX: "1"
+  fulgur-text:
+    name: Fulgur / pdftotext
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Authenticate dependencies when a token is available
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SPATIE_GITHUB_TOKEN }}
+        run: |
+          if [ -n "$GH_TOKEN" ]; then
+            git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf https://github.com/
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: cargo test --locked --features fulgur --test fulgur pdftotext_ -- --ignored
   audit:
     name: Security audit and docs
     timeout-minutes: 15

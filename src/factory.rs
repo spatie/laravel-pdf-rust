@@ -122,10 +122,17 @@ pub fn service_provider(factory: PdfFactory) -> impl ServiceProvider {
     Package::new("pdf")
         .config(|config, env| {
             config.set(PdfConfig::from_env(env));
+            #[cfg(feature = "fulgur")]
+            config.set(drivers::FulgurConfig::from_env(env));
         })
         .register(move |app| {
             let mut factory = factory.clone();
             factory.config = app.config().section::<PdfConfig>().clone();
+            #[cfg(feature = "fulgur")]
+            if !factory.drivers.contains_key("fulgur") {
+                let config = app.config().section::<drivers::FulgurConfig>().clone();
+                factory.register_driver("fulgur", drivers::FulgurDriver::new(config));
+            }
             app.singleton(move |_| {
                 let factory = factory.clone();
                 async move {
