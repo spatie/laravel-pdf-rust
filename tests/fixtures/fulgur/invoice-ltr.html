@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><title>Tax invoice</title><style>
+body { font-family: "Noto Sans", "Noto Naskh Arabic"; font-size: 11pt; margin: 0; color: #111; }
+h1 { font-size: 20pt; margin: 0 0 4mm 0; }
+.meta { text-align: left; margin-bottom: 4mm; }
+.box { border: 1px solid #444; padding: 3mm; margin-bottom: 4mm; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #888; padding: 1.5mm 2mm; text-align: left; }
+thead th { background: #dde4f0; font-weight: bold; }
+td.number, th.number { text-align: right; }
+tr { break-inside: avoid; }
+.marks { font-size: 16pt; }
+</style></head>
+<body>
+<h1>Tax invoice</h1>
+<p class="meta">Invoice number INV-2026-0042 dated 03/12/2026</p>
+<div class="box">
+<p>Customer: Muhammad Abdullah Al-Salam — No Limits Trading Company (Example Trading LLC)</p>
+<p class="marks">Muhammad · No · Because · Except · Peace be upon you</p>
+<p>Phone: +1 555 0100 — Email: billing@example.com</p>
+</div>
+<table>
+<thead><tr><th class="number">#</th><th>Item</th><th>Code</th><th class="number">Quantity</th><th class="number">Unit price (USD)</th><th class="number">Total</th></tr></thead>
+<tbody>
+<tr><td class="number">1</td><td>A4 printing paper, 500 sheets</td><td>PAP-500</td><td class="number">2</td><td class="number">4.75</td><td class="number">9.50</td></tr>
+<tr><td class="number">2</td><td>HP 305 printer ink, black</td><td>INK-305</td><td class="number">1</td><td class="number">18.90</td><td class="number">18.90</td></tr>
+<tr><td class="number">3</td><td>Pilot G2 ballpoint pen (blue)</td><td>PEN-G2</td><td class="number">12</td><td class="number">1.25</td><td class="number">15.00</td></tr>
+<tr><td class="number">4</td><td>Notebook, 100 pages</td><td>NOTE-100</td><td class="number">5</td><td class="number">3.40</td><td class="number">17.00</td></tr>
+<tr><td class="number">5</td><td>USB-C to USB-A cable, 2 metres</td><td>USB-2M</td><td class="number">3</td><td class="number">6.10</td><td class="number">18.30</td></tr>
+<tr><td class="number">6</td><td>Logitech K120 keyboard, Arabic/English</td><td>KB-K120</td><td class="number">1</td><td class="number">14.00</td><td class="number">14.00</td></tr>
+</tbody>
+</table>
+<p class="meta">Amount due: 92.70 USD including 15% VAT</p>
+<p>Invoice INV-2026-0042 is payable within 30 days. Returns are not accepted after 14 days.</p>
+</body>
+</html>

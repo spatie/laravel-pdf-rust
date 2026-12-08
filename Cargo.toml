@@ -15,6 +15,13 @@ categories = ["development-tools"]
 [lib]
 name = "spatie_pdf"
 
+[[test]]
+name = "fulgur"
+required-features = ["fulgur"]
+
+[features]
+fulgur = ["dep:fulgur", "dep:skrifa"]
+
 [dependencies]
 laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false }
 spatie-laravel-package-tools = ">=0.1.0, <1.0"
@@ -32,11 +39,17 @@ thiserror = "2"
 tungstenite = "0.30"
 wait-timeout = "0.2"
 tokio = { version = "1", features = ["rt"] }
+fulgur = { version = ">=0.41.0, <1.0", optional = true, default-features = false }
+skrifa = { version = "0.47", optional = true }
 
 [dev-dependencies]
 laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["database-sqlite", "minijinja"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 http-body-util = "0.1"
+hayro = { version = "0.9", default-features = false }
+
+[patch.crates-io]
+fulgur = { git = "https://github.com/MElkmeshi/fulgur", branch = "combined-rtl-tounicode" }
 
 [lints.rust]
 unsafe_code = "forbid"
