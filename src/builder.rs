@@ -277,17 +277,24 @@ impl PdfBuilder {
     /// (or the system clock outside an application).
     /// A past deadline regenerates each time.
     pub fn cache_until(self, deadline: std::time::SystemTime) -> Self {
-        self.cache_for(
-            deadline
-                .duration_since(laravel::time::Moment::from(Duration::ZERO).time())
-                .unwrap_or_default(),
-        )
+        let now = if laravel::context::Context::current().is_some() {
+            let Ok(now) = std::time::SystemTime::try_from(laravel::now().timestamp()) else {
+                return self.cache_for(Duration::ZERO);
+            };
+            now
+        } else {
+            std::time::SystemTime::now()
+        };
+        self.cache_for(deadline.duration_since(now).unwrap_or_default())
     }
     /// Cache until a native timestamp, relative to Laravel's application clock
     /// (or the system clock outside an application).
-    /// A past deadline regenerates each time.
+    /// A past or unrepresentable deadline regenerates each time.
     pub fn cache_until_timestamp(self, deadline: laravel::time::Timestamp) -> Self {
-        self.cache_for(laravel::time::Moment::from(deadline).remaining())
+        match std::time::SystemTime::try_from(deadline) {
+            Ok(deadline) => self.cache_until(deadline),
+            Err(_) => self.cache_for(Duration::ZERO),
+        }
     }
     /// Enable caching with a key that replaces the automatic content fingerprint.
     pub fn cache_key(mut self, key: impl Into<String>) -> Self {
@@ -360,5 +367,31 @@ impl std::fmt::Debug for DefaultPdfCache {
         f.debug_struct("DefaultPdfCache")
             .field("prefix", &self.prefix)
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::FakeDriver;
+
+    #[test]
+    fn cache_deadlines_use_the_system_clock_outside_an_application() {
+        let lifetime = Duration::from_secs(60);
+        let deadline = std::time::SystemTime::now() + lifetime;
+        let timestamp = laravel::time::Timestamp::try_from(deadline).unwrap();
+        for builder in [
+            PdfBuilder::new(FakeDriver).cache_until(deadline),
+            PdfBuilder::new(FakeDriver).cache_until_timestamp(timestamp),
+        ] {
+            let ttl = builder.cache_ttl.unwrap();
+            assert!(ttl > Duration::ZERO && ttl <= lifetime);
+        }
+        for builder in [
+            PdfBuilder::new(FakeDriver).cache_until(std::time::SystemTime::UNIX_EPOCH),
+            PdfBuilder::new(FakeDriver).cache_until_timestamp(laravel::time::Timestamp::UNIX_EPOCH),
+        ] {
+            assert_eq!(builder.cache_ttl, Some(Duration::ZERO));
+        }
     }
 }
