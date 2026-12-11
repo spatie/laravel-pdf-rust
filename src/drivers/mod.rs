@@ -3,7 +3,7 @@ mod chrome;
 mod http;
 mod process;
 pub use chrome::{ChromeConfig, ChromeDriver};
-pub use http::{CloudflareDriver, GotenbergDriver};
+pub use http::{CloudflareDriver, GotenbergDriver, OfficeConversionOptions};
 pub use process::{PhpBridgeDriver, PhpEngine, WeasyPrintDriver};
 
 use crate::{RenderRequest, Result};
