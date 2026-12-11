@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-fn server(status: u16, body: Vec<u8>) -> (String, thread::JoinHandle<String>) {
+fn raw_server(status: u16, body: Vec<u8>) -> (String, thread::JoinHandle<Vec<u8>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let handle = thread::spawn(move || {
@@ -44,9 +44,21 @@ fn server(status: u16, body: Vec<u8>) -> (String, thread::JoinHandle<String>) {
         }
         write!(stream, "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\nContent-Type: application/pdf\r\n\r\n", body.len()).unwrap();
         stream.write_all(&body).unwrap();
-        String::from_utf8(input).unwrap()
+        input
     });
     (url, handle)
+}
+
+fn server(status: u16, body: Vec<u8>) -> (String, thread::JoinHandle<String>) {
+    let (url, handle) = raw_server(status, body);
+    let handle = thread::spawn(move || String::from_utf8(handle.join().unwrap()).unwrap());
+    (url, handle)
+}
+
+fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
 }
 
 #[tokio::test]
@@ -175,5 +187,196 @@ async fn http_failures_are_redacted_and_invalid_or_oversized_pdfs_are_rejected()
             .await
             .is_err()
     );
+    Ok(())
+}
+
+#[test]
+fn gotenberg_converts_office_documents_with_binary_payload_auth_and_options() -> Result<()> {
+    let expected = testing::dummy_pdf()?;
+    let payload: &[u8] = b"PK\x03\x04\xff\xfe\x00\x80binary-docx";
+    let (url, request) = raw_server(200, expected.clone());
+    let driver = GotenbergDriver::new(url).basic_auth("user", "pass");
+    let options = drivers::OfficeConversionOptions::new()
+        .landscape()
+        .page_ranges("1-3,5-")
+        .pdfa("PDF/A-2b")
+        .pdfua();
+    let pdf = driver.convert_office_with_options("quote.docx", payload, &options)?;
+    assert_eq!(pdf, expected);
+    let request = request.join().unwrap();
+    assert!(request.starts_with(b"POST /forms/libreoffice/convert HTTP/1.1"));
+    assert!(contains_bytes(
+        &request,
+        b"authorization: Basic dXNlcjpwYXNz"
+    ));
+    assert!(contains_bytes(&request, payload));
+    for expected in [
+        b"name=\"files\"; filename=\"quote.docx\"".as_slice(),
+        b"name=\"landscape\"\r\n\r\ntrue",
+        b"name=\"nativePageRanges\"\r\n\r\n1-3,5-",
+        b"name=\"pdfa\"\r\n\r\nPDF/A-2b",
+        b"name=\"pdfua\"\r\n\r\ntrue",
+    ] {
+        assert!(
+            contains_bytes(&request, expected),
+            "missing {:?}",
+            String::from_utf8_lossy(expected)
+        );
+    }
+    assert!(!contains_bytes(&request, b"name=\"singlePageSheets\""));
+
+    let (url, request) = raw_server(200, expected.clone());
+    let sheet_options = drivers::OfficeConversionOptions::new()
+        .single_page_sheets()
+        .pdfa("PDF/A-4");
+    let sheet_pdf = GotenbergDriver::new(url).convert_office_with_options(
+        "summary.xlsx",
+        b"PK\x03\x04\xfe\xffxlsx",
+        &sheet_options,
+    )?;
+    assert_eq!(sheet_pdf, expected);
+    let request = request.join().unwrap();
+    for expected in [
+        b"name=\"files\"; filename=\"summary.xlsx\"".as_slice(),
+        b"name=\"singlePageSheets\"\r\n\r\ntrue",
+        b"name=\"pdfa\"\r\n\r\nPDF/A-4",
+    ] {
+        assert!(
+            contains_bytes(&request, expected),
+            "missing {:?}",
+            String::from_utf8_lossy(expected)
+        );
+    }
+    assert!(!contains_bytes(&request, b"name=\"nativePageRanges\""));
+    Ok(())
+}
+
+#[test]
+fn gotenberg_office_conversion_validates_inputs_and_enforces_response_guards() -> Result<()> {
+    let driver = GotenbergDriver::new("http://127.0.0.1:1");
+    for bad_name in [
+        "",
+        "   ",
+        ".",
+        "..",
+        "dir/file.docx",
+        "dir\\file.docx",
+        "a\"b.docx",
+        "a\nb.docx",
+        " lead.docx",
+    ] {
+        assert!(
+            matches!(
+                driver.convert_office(bad_name, b"bytes"),
+                Err(Error::Invalid(_))
+            ),
+            "expected invalid filename error for {bad_name:?}"
+        );
+    }
+    assert!(matches!(
+        driver.convert_office("quote.docx", b""),
+        Err(Error::Invalid(_))
+    ));
+    for valid_ranges in ["1", "1-3", "1,3-5", "3-", "-3", "1,3-5,7-"] {
+        drivers::OfficeConversionOptions::new()
+            .page_ranges(valid_ranges)
+            .validate()
+            .unwrap_or_else(|err| panic!("expected valid ranges {valid_ranges:?}: {err}"));
+    }
+    for bad_ranges in [
+        "", "   ", "0", "0-2", "3-1", "+1", "+1-2", "1-+2", "-", "1,,2", ",1", "1,",
+    ] {
+        assert!(
+            matches!(
+                driver.convert_office_with_options(
+                    "quote.docx",
+                    b"bytes",
+                    &drivers::OfficeConversionOptions::new().page_ranges(bad_ranges)
+                ),
+                Err(Error::Invalid(_))
+            ),
+            "expected invalid page ranges error for {bad_ranges:?}"
+        );
+    }
+    assert!(matches!(
+        driver.convert_office_with_options(
+            "summary.xlsx",
+            b"bytes",
+            &drivers::OfficeConversionOptions::new()
+                .single_page_sheets()
+                .page_ranges("1-2")
+        ),
+        Err(Error::Invalid(_))
+    ));
+    assert!(matches!(
+        driver.convert_office_with_options(
+            "quote.docx",
+            b"bytes",
+            &drivers::OfficeConversionOptions::new()
+                .pdfa("PDF/A-1b")
+                .pdfua()
+        ),
+        Err(Error::Invalid(_))
+    ));
+    assert!(matches!(
+        driver.convert_office_with_options(
+            "quote.docx",
+            b"bytes",
+            &drivers::OfficeConversionOptions::new().pdfa("PDF/A-9z")
+        ),
+        Err(Error::Invalid(_))
+    ));
+
+    let (url, request) = server(500, b"secret-upstream-detail".to_vec());
+    let err = GotenbergDriver::new(url)
+        .convert_office("quote.docx", b"bytes")
+        .unwrap_err();
+    assert!(!err.to_string().contains("secret-upstream-detail"));
+    assert!(matches!(
+        err,
+        Error::HttpStatus(http::StatusCode::INTERNAL_SERVER_ERROR)
+    ));
+    request.join().unwrap();
+
+    let (url, request) = server(200, b"not-a-pdf".to_vec());
+    assert!(matches!(
+        GotenbergDriver::new(url).convert_office("quote.docx", b"bytes"),
+        Err(Error::InvalidOutput("PDF"))
+    ));
+    request.join().unwrap();
+
+    let (url, request) = server(200, testing::dummy_pdf()?);
+    let mut limited = GotenbergDriver::new(url);
+    limited.max_bytes = 10;
+    assert!(matches!(
+        limited.convert_office("quote.docx", b"bytes"),
+        Err(Error::ResponseTooLarge { limit: 10 })
+    ));
+    request.join().unwrap();
+
+    // A response that sends headers and stalls mid-body must report Error::Timeout.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let stall_url = format!("http://{}", listener.local_addr().unwrap());
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    let stall_server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut buf = [0u8; 4096];
+        let _ = stream.read(&mut buf);
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: 1024\r\nConnection: close\r\nContent-Type: application/pdf\r\n\r\n%PDF-"
+        )
+        .unwrap();
+        let _ = stream.flush();
+        let _ = done_rx.recv_timeout(Duration::from_secs(5));
+    });
+    let mut short_timeout = GotenbergDriver::new(stall_url);
+    short_timeout.timeout = Duration::from_millis(100);
+    assert!(matches!(
+        short_timeout.convert_office("quote.docx", b"bytes"),
+        Err(Error::Timeout)
+    ));
+    let _ = done_tx.send(());
+    stall_server.join().unwrap();
     Ok(())
 }
