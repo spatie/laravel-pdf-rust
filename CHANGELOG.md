@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 - 2026-12-14
+
+- Add Gotenberg LibreOffice conversion for Office documents, with validated options and the existing HTTP safeguards.
+- Report timeouts while reading HTTP response bodies as `Error::Timeout`.
+- Upgrade lopdf from 0.47 to 0.48. The public `Error::Pdf` variant now wraps `lopdf::Error` from 0.48.
+
 ## 0.1.5 - 2026-12-09
 
 - Fix cache deadlines on Laravel Rust 0.3 without raising the minimum supported Laravel version.
