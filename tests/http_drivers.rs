@@ -12,6 +12,14 @@ use std::{
 };
 
 fn raw_server(status: u16, body: Vec<u8>) -> (String, thread::JoinHandle<Vec<u8>>) {
+    raw_server_with_headers(status, "", body)
+}
+
+fn raw_server_with_headers(
+    status: u16,
+    extra_headers: &'static str,
+    body: Vec<u8>,
+) -> (String, thread::JoinHandle<Vec<u8>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let handle = thread::spawn(move || {
@@ -42,7 +50,7 @@ fn raw_server(status: u16, body: Vec<u8>) -> (String, thread::JoinHandle<Vec<u8>
                 }
             }
         }
-        write!(stream, "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\nContent-Type: application/pdf\r\n\r\n", body.len()).unwrap();
+        write!(stream, "HTTP/1.1 {status} Test\r\n{extra_headers}Content-Length: {}\r\nConnection: close\r\nContent-Type: application/pdf\r\n\r\n", body.len()).unwrap();
         stream.write_all(&body).unwrap();
         input
     });
@@ -263,7 +271,11 @@ fn gotenberg_office_conversion_validates_inputs_and_enforces_response_guards() -
         "dir\\file.docx",
         "a\"b.docx",
         "a\nb.docx",
+        "a\rb.docx",
+        "a\0b.docx",
+        "a\u{7f}b.docx",
         " lead.docx",
+        "trailing.docx ",
     ] {
         assert!(
             matches!(
@@ -378,5 +390,88 @@ fn gotenberg_office_conversion_validates_inputs_and_enforces_response_guards() -
     ));
     let _ = done_tx.send(());
     stall_server.join().unwrap();
+    Ok(())
+}
+
+#[test]
+fn gotenberg_office_conversion_does_not_follow_redirects() {
+    let (url, request) = raw_server_with_headers(
+        307,
+        "Location: http://127.0.0.1:1/stolen-upload\r\n",
+        Vec::new(),
+    );
+    let result = GotenbergDriver::new(url)
+        .basic_auth("user", "pass")
+        .convert_office("private.docx", b"private document");
+    assert!(matches!(
+        result,
+        Err(Error::HttpStatus(http::StatusCode::TEMPORARY_REDIRECT))
+    ));
+    request.join().unwrap();
+}
+
+#[test]
+#[ignore = "requires GOTENBERG_URL pointing to Gotenberg 8.39 or newer"]
+fn real_gotenberg_converts_office_documents_and_applies_options() -> Result<()> {
+    let driver = GotenbergDriver::new(std::env::var("GOTENBERG_URL").expect("GOTENBERG_URL"));
+    let rtf = br"{\rtf1\ansi\paperw11906\paperh16838 First page\page Second page\page Third page}";
+    let full = lopdf::Document::load_mem(&driver.convert_office("report.rtf", rtf)?)?;
+    assert_eq!(full.get_pages().len(), 3);
+    assert!(full.extract_text(&[1, 2, 3])?.contains("Third page"));
+
+    let selected = lopdf::Document::load_mem(
+        &driver.convert_office_with_options(
+            "report.rtf",
+            rtf,
+            &drivers::OfficeConversionOptions::new()
+                .landscape()
+                .page_ranges("2-3")
+                .pdfa("PDF/A-2b")
+                .pdfua(),
+        )?,
+    )?;
+    assert_eq!(selected.get_pages().len(), 2);
+    let text = selected.extract_text(&[1, 2])?;
+    assert!(text.contains("Second page") && text.contains("Third page"));
+    assert!(!text.contains("First page"));
+    let page = selected.get_dictionary(*selected.get_pages().get(&1).unwrap())?;
+    let media_box = page.get(b"MediaBox")?.as_array()?;
+    assert!(media_box[2].as_float()? > media_box[3].as_float()?);
+    let catalog = selected.catalog()?;
+    let metadata = selected.get_object(catalog.get(b"Metadata")?.as_reference()?)?;
+    let metadata = String::from_utf8_lossy(&metadata.as_stream()?.content);
+    assert!(metadata.contains("<pdfaid:part>2</pdfaid:part>"));
+    assert!(metadata.contains("<pdfuaid:part>1</pdfuaid:part>"));
+
+    let spreadsheet = br#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:body><office:spreadsheet>
+  <table:table table:name="Summary"><table:table-column table:number-columns-repeated="40"/><table:table-row><table:table-cell table:number-columns-repeated="40" office:value-type="string"><text:p>Summary sheet</text:p></table:table-cell></table:table-row></table:table>
+  <table:table table:name="Details"><table:table-row><table:table-cell office:value-type="string"><text:p>Details sheet</text:p></table:table-cell></table:table-row></table:table>
+ </office:spreadsheet></office:body>
+</office:document>"#;
+    let tiled = lopdf::Document::load_mem(&driver.convert_office("summary.fods", spreadsheet)?)?;
+    assert!(tiled.get_pages().len() > 2);
+    let sheets = lopdf::Document::load_mem(
+        &driver.convert_office_with_options(
+            "summary.fods",
+            spreadsheet,
+            &drivers::OfficeConversionOptions::new()
+                .single_page_sheets()
+                .pdfa("PDF/A-4"),
+        )?,
+    )?;
+    assert_eq!(sheets.get_pages().len(), 2);
+    let text = sheets.extract_text(&[1, 2])?;
+    assert!(text.contains("Summary sheet") && text.contains("Details sheet"));
+    let catalog = sheets.catalog()?;
+    let metadata = sheets.get_object(catalog.get(b"Metadata")?.as_reference()?)?;
+    assert!(
+        String::from_utf8_lossy(&metadata.as_stream()?.content)
+            .contains("<pdfaid:part>4</pdfaid:part>")
+    );
     Ok(())
 }

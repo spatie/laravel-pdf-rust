@@ -172,6 +172,14 @@ let sheets_pdf = driver.convert_office_with_options(
 # Ok::<(), spatie_pdf::Error>(())
 ```
 
-`single_page_sheets()` renders every sheet – including hidden sheets – onto a single page and cannot be combined with `page_ranges()` (LibreOffice overrides page ranges in whole-sheet mode). `"PDF/A-4"` requires Gotenberg 8.39 or newer, and `"PDF/A-1b"` cannot be combined with `pdfua()`.
+`single_page_sheets()` puts each sheet, including hidden sheets, on its own page. It cannot be combined with `page_ranges()` because LibreOffice overrides page ranges in whole-sheet mode. `"PDF/A-4"` requires Gotenberg 8.39 or newer, and `"PDF/A-1b"` cannot be combined with `pdfua()`.
 
 Both methods reuse the driver's base URL, Basic authentication, HTTP timeout, response size limit, and `%PDF-` output verification. Call them inside `tokio::task::spawn_blocking` from async handlers.
+
+### Handling uploaded documents
+
+Pass a plain filename such as `quote.docx`, not a filesystem path. The driver rejects empty content and filenames containing path separators, quotes, control characters, or leading or trailing whitespace. It sends the bytes you provide and does not open local files.
+
+Validate allowed file types and upload sizes in your application before reading a document into memory. The driver's `max_bytes` limits the PDF response, not the upload, and conversion copies the input bytes into the multipart request.
+
+Keep the Gotenberg URL in trusted application configuration. Run an up-to-date Gotenberg service with resource limits and restricted network access when processing untrusted documents. Filename validation does not sanitize document content or prevent LibreOffice from loading external resources.
