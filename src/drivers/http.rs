@@ -68,6 +68,24 @@ fn response(response: reqwest::Result<Response>, limit: u64) -> Result<Vec<u8>> 
     Ok(bytes)
 }
 
+/// Put the page size style inside the head, as the PHP package does. Markup before the doctype
+/// would make Chrome render the page in quirks mode.
+fn inject_page_size_css(html: &str, style: &str) -> String {
+    let lowercase = html.to_ascii_lowercase();
+    let position = lowercase
+        .find("</head>")
+        .or_else(|| {
+            let start = lowercase.len() - lowercase.trim_start().len();
+            let rest = &lowercase[start..];
+            rest.starts_with("<!doctype")
+                .then(|| rest.find('>'))
+                .flatten()
+                .map(|end| start + end + 1)
+        })
+        .unwrap_or(0);
+    format!("{}{style}{}", &html[..position], &html[position..])
+}
+
 /// Credentials never appear in Debug or HTTP error bodies.
 #[must_use]
 pub struct CloudflareDriver {
@@ -119,13 +137,14 @@ impl PdfDriver for CloudflareDriver {
         options.as_object_mut().expect("object").remove("width");
         options.as_object_mut().expect("object").remove("height");
         if let Some(paper) = request.options.paper_size {
-            html = format!(
-                "<style>@page {{ size: {}{} {}{}; }}</style>{html}",
+            let style = format!(
+                "<style>@page {{ size: {}{} {}{}; }}</style>",
                 paper.width,
                 paper.unit.suffix(),
                 paper.height,
                 paper.unit.suffix()
             );
+            html = inject_page_size_css(&html, &style);
             options["preferCSSPageSize"] = true.into();
         } else {
             options["format"] = format!(
