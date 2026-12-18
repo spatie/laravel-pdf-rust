@@ -4,6 +4,7 @@
 
 - Require Package Tools >=0.1.10, <1.0 and use `PdfConfig` as the package identity to keep nested package providers distinct. The public return type remains `impl ServiceProvider`.
 - Require Laravel Rust >=0.3.0, <1.0 and test 0.3, 0.4 and the latest release.
+- Put the Cloudflare driver's page size style inside the document head, as the PHP package does, so a custom paper size no longer renders the document in quirks mode.
 
 ## 0.1.7 - 2026-12-17
 

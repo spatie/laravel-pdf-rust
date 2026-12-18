@@ -104,6 +104,41 @@ async fn cloudflare_maps_puppeteer_options_and_custom_css_without_width_fields()
     Ok(())
 }
 
+async fn cloudflare_html_with_paper_size(html: &str) -> Result<String> {
+    let (url, request) = server(200, testing::dummy_pdf()?);
+    PdfBuilder::new(CloudflareDriver::new("account", "token")?.endpoint(url))
+        .html(html)
+        .paper_size(100.0, 200.0, Unit::Millimeter)
+        .generate_pdf_content()
+        .await?;
+    let request = request.join().unwrap();
+    let body: serde_json::Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1)?;
+    Ok(body["html"].as_str().unwrap().to_owned())
+}
+
+#[tokio::test]
+async fn cloudflare_puts_the_page_size_after_the_doctype() -> Result<()> {
+    let style = "<style>@page { size: 100mm 200mm; }</style>";
+    assert_eq!(
+        cloudflare_html_with_paper_size(
+            "<!DOCTYPE html><html><head><title>Invoice</title></HEAD><body>Total</body></html>"
+        )
+        .await?,
+        format!(
+            "<!DOCTYPE html><html><head><title>Invoice</title>{style}</HEAD><body>Total</body></html>"
+        )
+    );
+    assert_eq!(
+        cloudflare_html_with_paper_size("\n<!doctype html>\n<p>Total</p>").await?,
+        format!("\n<!doctype html>{style}\n<p>Total</p>")
+    );
+    assert_eq!(
+        cloudflare_html_with_paper_size("<p>Total</p>").await?,
+        format!("{style}<p>Total</p>")
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn gotenberg_sends_real_multipart_files_options_auth_and_readiness() -> Result<()> {
     let (url, request) = server(200, testing::dummy_pdf()?);
