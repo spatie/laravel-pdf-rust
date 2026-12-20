@@ -33,7 +33,8 @@ impl PdfBuilder {
             fake.record(testing::Operation::Generated, self, &request)?;
             return testing::dummy_pdf();
         }
-        let cache = if self.cache_enabled.unwrap_or(self.cache_config.automatic) {
+        let ttl = self.cache_ttl.unwrap_or(self.cache_config.ttl);
+        let cache = if self.cache_enabled.unwrap_or(self.cache_config.automatic) && !ttl.is_zero() {
             Some(match &self.cache {
                 Some(cache) => cache.clone(),
                 None => DefaultPdfCache {
@@ -78,14 +79,7 @@ impl PdfBuilder {
         let builder = self.clone();
         let bytes = tokio::task::spawn_blocking(move || builder.generate(&request)).await??;
         if let (Some(cache), Some(key)) = (&cache, &key) {
-            cache
-                .store
-                .put(
-                    key,
-                    STANDARD.encode(&bytes),
-                    self.cache_ttl.unwrap_or(self.cache_config.ttl),
-                )
-                .await?;
+            cache.store.put(key, STANDARD.encode(&bytes), ttl).await?;
         }
         Ok(bytes)
     }

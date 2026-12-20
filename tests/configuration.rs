@@ -157,6 +157,62 @@ async fn cache_deadlines_follow_the_application_clock(app: Application) -> Resul
     Ok(())
 }
 
+#[laravel::test(app = crate::application)]
+async fn zero_cache_lifetime_and_past_deadlines_bypass_cached_entries(
+    app: Application,
+) -> Result<()> {
+    app.travel_to(
+        "2001-02-03T04:05:06Z"
+            .parse::<laravel::time::Timestamp>()
+            .unwrap(),
+    );
+    let factory = container::resolve::<PdfFactory>().await?;
+    let calls = container::resolve::<Arc<AtomicUsize>>().await?;
+    let cached = factory.html("Invoice").cache_for(Duration::from_secs(60));
+    cached.generate_pdf_content().await?;
+    cached.generate_pdf_content().await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+    factory
+        .html("Invoice")
+        .cache_for(Duration::ZERO)
+        .generate_pdf_content()
+        .await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+
+    let past = laravel::now().timestamp() - Duration::from_secs(1);
+    factory
+        .html("Invoice")
+        .cache_until_timestamp(past)
+        .generate_pdf_content()
+        .await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+
+    factory
+        .html("Invoice")
+        .cache_until(std::time::SystemTime::UNIX_EPOCH)
+        .generate_pdf_content()
+        .await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+
+    factory
+        .html("Keyed")
+        .cache_key("invoice-1")
+        .cache_for(Duration::from_secs(60))
+        .generate_pdf_content()
+        .await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
+
+    factory
+        .html("Keyed")
+        .cache_key("invoice-1")
+        .cache_for(Duration::ZERO)
+        .generate_pdf_content()
+        .await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 6);
+    Ok(())
+}
+
 #[derive(Clone, Queueable)]
 struct CustomPdfJob {
     pdf: GeneratePdfJob,
