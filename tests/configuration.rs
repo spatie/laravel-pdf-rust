@@ -202,6 +202,9 @@ async fn zero_cache_lifetime_and_past_deadlines_bypass_cached_entries(
         .generate_pdf_content()
         .await?;
     assert_eq!(calls.load(Ordering::SeqCst), 5);
+    let store = laravel::cache::store("memory")?;
+    let original = store.get::<String>("invoices:invoice-1").await?;
+    assert!(original.is_some());
 
     factory
         .html("Keyed")
@@ -210,7 +213,50 @@ async fn zero_cache_lifetime_and_past_deadlines_bypass_cached_entries(
         .generate_pdf_content()
         .await?;
     assert_eq!(calls.load(Ordering::SeqCst), 6);
+    assert_eq!(store.get::<String>("invoices:invoice-1").await?, original);
+
+    factory
+        .html("Invoice")
+        .cache_until_timestamp(laravel::now().timestamp())
+        .generate_pdf_content()
+        .await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 7);
+    cached.generate_pdf_content().await?;
+    assert_eq!(calls.load(Ordering::SeqCst), 7);
     Ok(())
+}
+
+#[tokio::test]
+async fn zero_default_ttl_bypasses_store_until_positive_override() -> Result<()> {
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_providers(|providers| {
+            providers.add(service_provider(PdfFactory::new(PdfBuilder::new(
+                FakeDriver,
+            ))));
+        })
+        .with_config(|config, _| {
+            let cache = &mut config.section_mut::<PdfConfig>().cache;
+            cache.automatic = true;
+            cache.ttl = Duration::ZERO;
+            cache.store = Some("unavailable".into());
+        })
+        .create();
+    app.scope(async || {
+        let factory = container::resolve::<PdfFactory>().await?;
+        let pdf = factory.html("Invoice");
+        let bytes = pdf.generate_pdf_content().await?;
+        assert_eq!(lopdf::Document::load_mem(&bytes)?.get_pages().len(), 1);
+        assert_eq!(pdf.generate_pdf_content().await?, bytes);
+        assert!(
+            pdf.cache_for(Duration::from_secs(60))
+                .generate_pdf_content()
+                .await
+                .is_err()
+        );
+        Ok(())
+    })
+    .await
 }
 
 #[derive(Clone, Queueable)]
