@@ -1,5 +1,6 @@
 use super::{PdfDriver, identity, puppeteer_options};
 use crate::{Error, Orientation, RenderRequest, Result};
+use html5gum::{DefaultEmitter, Token, Tokenizer};
 use reqwest::blocking::{
     Client, Response,
     multipart::{Form, Part},
@@ -68,6 +69,25 @@ fn response(response: reqwest::Result<Response>, limit: u64) -> Result<Vec<u8>> 
     Ok(bytes)
 }
 
+// Tokenize so comments and raw-text elements cannot masquerade as the closing head tag.
+// Keep the doctype first to preserve standards mode when the head is implicit.
+fn inject_page_size_css(html: &str, style: &str) -> String {
+    let mut emitter = DefaultEmitter::<usize>::new_with_span();
+    emitter.naively_switch_states(true);
+    let mut position = 0;
+    for token in Tokenizer::new_with_emitter(html, emitter).flatten() {
+        match token {
+            Token::Doctype(doctype) if position == 0 => position = doctype.span.end,
+            Token::EndTag(tag) if tag.name.as_ref() == b"head" => {
+                position = tag.span.start;
+                break;
+            }
+            _ => {}
+        }
+    }
+    format!("{}{style}{}", &html[..position], &html[position..])
+}
+
 /// Credentials never appear in Debug or HTTP error bodies.
 #[must_use]
 pub struct CloudflareDriver {
@@ -119,13 +139,14 @@ impl PdfDriver for CloudflareDriver {
         options.as_object_mut().expect("object").remove("width");
         options.as_object_mut().expect("object").remove("height");
         if let Some(paper) = request.options.paper_size {
-            html = format!(
-                "<style>@page {{ size: {}{} {}{}; }}</style>{html}",
+            let style = format!(
+                "<style>@page {{ size: {}{} {}{}; }}</style>",
                 paper.width,
                 paper.unit.suffix(),
                 paper.height,
                 paper.unit.suffix()
             );
+            html = inject_page_size_css(&html, &style);
             options["preferCSSPageSize"] = true.into();
         } else {
             options["format"] = format!(
