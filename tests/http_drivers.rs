@@ -140,6 +140,33 @@ async fn cloudflare_puts_the_page_size_after_the_doctype() -> Result<()> {
 }
 
 #[tokio::test]
+async fn cloudflare_page_size_preserves_scripts_comments_and_tag_whitespace() -> Result<()> {
+    let style = "<style>@page { size: 100mm 200mm; }</style>";
+    assert_eq!(
+        cloudflare_html_with_paper_size(
+            "<!DOCTYPE html><head><script>window.template = '</head>';</script></head><p>Invoice</p>"
+        )
+        .await?,
+        format!(
+            "<!DOCTYPE html><head><script>window.template = '</head>';</script>{style}</head><p>Invoice</p>"
+        )
+    );
+    assert_eq!(
+        cloudflare_html_with_paper_size("<!-- </head> -->\n<!DOCTYPE html><p>Factuur €391</p>")
+            .await?,
+        format!("<!-- </head> -->\n<!DOCTYPE html>{style}<p>Factuur €391</p>")
+    );
+    assert_eq!(
+        cloudflare_html_with_paper_size(
+            "<!DOCTYPE html><head><title>€391</title></HeAd ><p>Total</p>"
+        )
+        .await?,
+        format!("<!DOCTYPE html><head><title>€391</title>{style}</HeAd ><p>Total</p>")
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn gotenberg_sends_real_multipart_files_options_auth_and_readiness() -> Result<()> {
     let (url, request) = server(200, testing::dummy_pdf()?);
     PdfBuilder::new(GotenbergDriver::new(url).basic_auth("user", "pass"))

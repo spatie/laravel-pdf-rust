@@ -1,5 +1,6 @@
 use super::{PdfDriver, identity, puppeteer_options};
 use crate::{Error, Orientation, RenderRequest, Result};
+use html5gum::{DefaultEmitter, Token, Tokenizer};
 use reqwest::blocking::{
     Client, Response,
     multipart::{Form, Part},
@@ -68,21 +69,22 @@ fn response(response: reqwest::Result<Response>, limit: u64) -> Result<Vec<u8>> 
     Ok(bytes)
 }
 
-/// Put the page size style inside the head, as the PHP package does. Markup before the doctype
-/// would make Chrome render the page in quirks mode.
+// Tokenize so comments and raw-text elements cannot masquerade as the closing head tag.
+// Keep the doctype first to preserve standards mode when the head is implicit.
 fn inject_page_size_css(html: &str, style: &str) -> String {
-    let lowercase = html.to_ascii_lowercase();
-    let position = lowercase
-        .find("</head>")
-        .or_else(|| {
-            let start = lowercase.len() - lowercase.trim_start().len();
-            let rest = &lowercase[start..];
-            rest.starts_with("<!doctype")
-                .then(|| rest.find('>'))
-                .flatten()
-                .map(|end| start + end + 1)
-        })
-        .unwrap_or(0);
+    let mut emitter = DefaultEmitter::<usize>::new_with_span();
+    emitter.naively_switch_states(true);
+    let mut position = 0;
+    for token in Tokenizer::new_with_emitter(html, emitter).flatten() {
+        match token {
+            Token::Doctype(doctype) if position == 0 => position = doctype.span.end,
+            Token::EndTag(tag) if tag.name.as_ref() == b"head" => {
+                position = tag.span.start;
+                break;
+            }
+            _ => {}
+        }
+    }
     format!("{}{style}{}", &html[..position], &html[position..])
 }
 
